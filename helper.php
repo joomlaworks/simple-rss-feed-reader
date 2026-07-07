@@ -271,12 +271,9 @@ class SimpleRssFeedReaderHelper
         $url = trim($url);
 
         if (substr($url, 0, 4) == "http") {
-            $turl = explode("?", $url);
-            $matchComponents = array("#(http|https)\:\/\/#s","#www\.#s");
-            $replaceComponents = array("","");
-            $turl = preg_replace($matchComponents, $replaceComponents, $turl[0]);
-            $turl = str_replace(array("/","-","."), array("_","_","_"), $turl);
-            $tmpFile = $cacheFolderPath.'/'.urlencode($turl).'_'.md5($url).'.cache';
+            $host = parse_url($url, PHP_URL_HOST);
+            $host = str_replace(array('-','.'), '_', $host);
+            $tmpFile = $cacheFolderPath.'/'.urlencode($host).'_'.md5($url).'.cache';
         } else {
             $tmpFile = $cacheFolderPath.'/cached_'.md5($url);
         }

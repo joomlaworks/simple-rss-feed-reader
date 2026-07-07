@@ -67,7 +67,7 @@ $output = $srfr->getFeeds($srfrFeedsArray, $totalFeedItems, $perFeedItems, $feed
 // Output content with template
 echo $mod_copyrights_start;
 
-if ($template) {
+if ($template && file_exists(JPATH_SITE.'/templates/'.$template.'/html/'.$mod_name.'/'.$mod_template.'/default.php')) {
     require JPATH_SITE.'/templates/'.$template.'/html/'.$mod_name.'/'.$mod_template.'/default.php';
 } else {
     require JModuleHelper::getLayoutPath($mod_name, $mod_template.'/default');
