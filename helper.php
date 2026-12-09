@@ -44,6 +44,9 @@ class SimpleRssFeedReaderHelper
     /** Word limit for descriptions (0 = keep filtered HTML) */
     public $wordLimit = 40;
 
+    /** Maximum categories shown per item (0 = all) */
+    public $categoryLimit = 5;
+
     /** none, html, webp or wsrv */
     public $imageHandling = 'webp';
 
@@ -120,6 +123,7 @@ class SimpleRssFeedReaderHelper
         $this->imageWidthMobile = max(0, (int) self::param($params, 'feedItemImageResizeWidthMobile', 0));
         $this->feedCacheTime    = max(1, (int) self::param($params, 'srfrCacheTime', 30));
         $this->thumbCacheTime   = max(1, (int) self::param($params, 'srfrThumbCacheTime', 30));
+        $this->categoryLimit    = max(0, (int) self::param($params, 'feedItemCategoriesLimit', 5));
     }
 
     /**
@@ -381,6 +385,11 @@ class SimpleRssFeedReaderHelper
         $out->itemDate        = $item->timestamp ? SimpleRssFeedReaderText::e(SimpleRssFeedReaderCompat::formatDate($item->timestamp, $this->dateFormat)) : '';
         $out->itemDateRSS     = $item->timestamp ? gmdate('c', $item->timestamp) : '';
         $out->itemAuthor      = SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::plainText($item->author));
+        $categories = isset($item->categories) ? $item->categories : array();
+        if ($this->categoryLimit > 0) {
+            $categories = array_slice($categories, 0, $this->categoryLimit);
+        }
+        $out->itemCategories  = array_map(array('SimpleRssFeedReaderText', 'e'), $categories);
         if ($this->wordLimit > 0) {
             $out->itemDescription = SimpleRssFeedReaderText::limitWords(SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::plainText($item->description)), $this->wordLimit);
         } else {
@@ -582,6 +591,18 @@ class SimpleRssFeedReaderHelper
         foreach ($files ? $files : array() as $file) {
             if (is_file($file) && @filemtime($file) < $limit) {
                 @unlink($file);
+            }
+        }
+
+        // Folders of other module instances that haven't rendered for that long (e.g. deleted modules)
+        $folders = glob(dirname($dir).'/*', GLOB_ONLYDIR);
+        foreach ($folders ? $folders : array() as $folder) {
+            if ($folder === $dir || !ctype_digit(basename($folder))) {
+                continue;
+            }
+            $lastUsed = is_file($folder.'/.gc') ? @filemtime($folder.'/.gc') : @filemtime($folder);
+            if ($lastUsed && $lastUsed < $limit) {
+                self::removeDir($folder);
             }
         }
     }

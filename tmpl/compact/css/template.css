@@ -29,6 +29,7 @@ div.srfrContainer ul.srfrList li a:hover span {display:block;position:absolute;b
 div.srfrContainer ul.srfrList li a:hover span b {}
 div.srfrContainer ul.srfrList li a:hover span b.srfrTitle {display:block;}
 div.srfrContainer ul.srfrList li a:hover span b.srfrFeedSourcePopup {}
+div.srfrContainer ul.srfrList li a:hover span span.srfrCategories {display:inline;position:static;border:0;padding:0;width:auto;}
 div.srfrContainer ul.srfrList li a:hover span img.srfrImage {margin:4px auto;padding:2px;border:1px solid #ccc;display:block;max-width:100%;height:auto;}
 
 div.srfrContainer ul.srfrList li div.srfrFeedDetails {color:#999;}

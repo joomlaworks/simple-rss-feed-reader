@@ -33,6 +33,11 @@
         <option value="1">MOD_JW_SRFR_SHOW</option>
         </param>
         <param name="feedItemDateFormat" type="srfrtext" default="M j, Y &#124; H:i" label="MOD_JW_SRFR_DATE_TIME_FORMAT" description="MOD_JW_SRFR_DATE_TIME_FORMAT_DESC" />
+        <param name="feedItemCategories" type="radio" default="1" label="MOD_JW_SRFR_FEED_ITEM_CATEGORIES" description="MOD_JW_SRFR_FEED_ITEM_CATEGORIES_DESC">
+        <option value="0">MOD_JW_SRFR_HIDE</option>
+        <option value="1">MOD_JW_SRFR_SHOW</option>
+        </param>
+        <param name="feedItemCategoriesLimit" type="text" default="5" size="4" label="MOD_JW_SRFR_FEED_ITEM_CATEGORIES_LIMIT" description="MOD_JW_SRFR_FEED_ITEM_CATEGORIES_LIMIT_DESC" />
         <param name="feedTitle" type="radio" default="1" label="MOD_JW_SRFR_FEED_TITLE_SOURCE_SITE_NAME" description="">
         <option value="0">MOD_JW_SRFR_HIDE</option>
         <option value="1">MOD_JW_SRFR_SHOW</option>

@@ -24,3 +24,5 @@ div.srfrContainer ul.srfrList li.srfrRow {}
 div.srfrContainer ul.srfrList li img.srfrImage {margin:4px auto;padding:0;display:block;max-width:100%;height:auto;}
 div.srfrContainer ul.srfrList li span.srfrFeedSource {}
 div.srfrContainer ul.srfrList li span.srfrFeedItemDate {color:#999;}
+div.srfrContainer ul.srfrList li span.srfrCategories {display:block;color:#999;font-size:90%;}
+div.srfrContainer ul.srfrList li span.srfrCategories span.srfrCategory {}

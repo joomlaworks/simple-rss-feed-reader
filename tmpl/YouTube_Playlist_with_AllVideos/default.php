@@ -40,6 +40,10 @@ defined('_JEXEC') or die('Restricted access');
             <span class="srfrFeedItemDate"><?php echo $feed->itemDate; ?></span>
             <?php endif; ?>
 
+            <?php if (!empty($feedItemCategories) && !empty($feed->itemCategories)): ?>
+            <span class="srfrCategories"><?php echo JText::_('MOD_JW_SRFR_CATEGORIES'); ?>: <?php foreach ($feed->itemCategories as $i => $category): ?><?php echo $i ? ', ' : ''; ?><span class="srfrCategory"><?php echo $category; ?></span><?php endforeach; ?></span>
+            <?php endif; ?>
+
             <?php if($feedItemDescription || $feed->feedImageSrc): ?>
             <p>
                 <?php if($feed->feedImageSrc): ?>

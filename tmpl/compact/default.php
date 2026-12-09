@@ -67,6 +67,10 @@ if (version_compare(JVERSION, '1.6', 'ge')) {
                     <?php echo JText::_('MOD_JW_SRFR_CREATED_ON'); ?>: <b><?php echo $feed->itemDate; ?></b>
                     <br />
                     <?php endif; ?>
+
+                    <?php if (!empty($feedItemCategories) && !empty($feed->itemCategories)): ?>
+                    <span class="srfrCategories"><?php echo JText::_('MOD_JW_SRFR_CATEGORIES'); ?>: <?php foreach ($feed->itemCategories as $i => $category): ?><?php echo $i ? ', ' : ''; ?><span class="srfrCategory"><?php echo $category; ?></span><?php endforeach; ?></span>
+                    <?php endif; ?>
                 </span>
                 <?php endif; ?>
             </a>
