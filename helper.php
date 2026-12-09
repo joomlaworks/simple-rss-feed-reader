@@ -401,8 +401,9 @@ class SimpleRssFeedReaderHelper
         $useMobile = $this->imageWidthMobile > 0 && $this->imageWidthMobile < $this->imageWidth;
         $local = array();
 
+        $noImage = array();
         if ($this->imageHandling === 'webp') {
-            $local = $this->localThumbnails($entries, $budget, $useMobile);
+            $local = $this->localThumbnails($entries, $budget, $useMobile, $noImage);
         }
 
         foreach ($entries as $i => $entry) {
@@ -415,6 +416,9 @@ class SimpleRssFeedReaderHelper
             if ($this->imageHandling === 'html') {
                 $item->feedImageSrc = SimpleRssFeedReaderText::e($src);
                 continue;
+            }
+            if (isset($noImage[$src])) {
+                continue; // the source is missing or not an image
             }
 
             if (isset($local[$src])) {
@@ -461,9 +465,11 @@ class SimpleRssFeedReaderHelper
     /**
      * Find or create local WebP thumbnails for the first image of each entry.
      *
+     * Sources that are missing (HTTP 4xx) or not images are added to $noImage.
+     *
      * @return  array  src => array('desktop' => array(url, width, height), 'mobile' => ...)
      */
-    protected function localThumbnails($entries, $budget, $useMobile)
+    protected function localThumbnails($entries, $budget, $useMobile, &$noImage)
     {
         $dir = $this->thumbDir();
         $now = $this->time();
@@ -498,8 +504,15 @@ class SimpleRssFeedReaderHelper
                 $found[$src] = $thumbs;
                 continue;
             }
+            // Failure markers hold 'none' (no image) or 'wsrv' (remote fallback) and are valid for the feed refresh interval
             $failMarker = $dir.'/'.$hash.'.fail';
-            if (!$canProcess || (is_file($failMarker) && @filemtime($failMarker) > $now - $this->feedCacheTime * 60) || count($missing) >= $budget) {
+            if (is_file($failMarker) && @filemtime($failMarker) > $now - $this->feedCacheTime * 60) {
+                if (trim((string) @file_get_contents($failMarker)) === 'none') {
+                    $noImage[$src] = true;
+                }
+                continue;
+            }
+            if (!$canProcess || count($missing) >= $budget) {
                 continue;
             }
             $missing[$src] = $hash;
@@ -511,7 +524,8 @@ class SimpleRssFeedReaderHelper
                 $hash = $missing[$src];
                 $result = $downloads[$i];
                 $thumbs = array();
-                if ($result['ok']) {
+                $isImage = $result['ok'] && SimpleRssFeedReaderImage::detectFormat($result['body']) !== '';
+                if ($isImage) {
                     foreach ($widths as $kind => $width) {
                         $tmpName = $hash.'_'.$width.'_tmp.webp';
                         $dims = $this->image->makeWebp($result['body'], $width, $dir.'/'.$tmpName);
@@ -529,10 +543,15 @@ class SimpleRssFeedReaderHelper
                 }
                 if (count($thumbs) === count($widths)) {
                     $found[$src] = $thumbs;
-                } else {
-                    @touch($dir.'/'.$hash.'.fail');
-                    $this->report('Could not create a thumbnail for '.$src.($result['ok'] ? '' : ' ('.$result['error'].')'));
+                    continue;
                 }
+                // Missing (4xx) or not an image: show none. Unreadable here, or a temporary failure: let wsrv.nl try.
+                $missingSource = ($result['ok'] && !$isImage) || ($result['status'] >= 400 && $result['status'] < 500);
+                @file_put_contents($dir.'/'.$hash.'.fail', $missingSource ? 'none' : 'wsrv');
+                if ($missingSource) {
+                    $noImage[$src] = true;
+                }
+                $this->report('Could not create a thumbnail for '.$src.($result['ok'] ? ($isImage ? '' : ' (not an image)') : ' ('.$result['error'].')'));
             }
         }
 
