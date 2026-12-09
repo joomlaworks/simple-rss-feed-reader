@@ -36,7 +36,7 @@ $feedsBlockPreText       = SimpleRssFeedReaderHelper::param($params, 'feedsBlock
 $feedsBlockPostText      = SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostText');
 $feedsBlockPostLink      = SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostLink');
 $feedsBlockPostLinkURL   = SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::safeUrl(SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostLinkURL')));
-$feedsBlockPostLinkTitle = SimpleRssFeedReaderText::e(SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostLinkTitle'));
+$feedsBlockPostLinkTitle = SimpleRssFeedReaderText::eKeep(SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostLinkTitle'));
 if ($feedsBlockPostLinkURL === '') {
     $feedsBlockPostLink = 0;
 }

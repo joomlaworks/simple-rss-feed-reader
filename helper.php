@@ -332,6 +332,9 @@ class SimpleRssFeedReaderHelper
             }
             $entries[$index] = $entry;
             if ($entry && !$force && ($now - $entry['fetched'] < $fresh || $now - $entry['checked'] < $retry)) {
+                if ($entry['body'] === '') {
+                    continue; // never loaded: wait for the retry interval
+                }
                 $feed = SimpleRssFeedReaderParser::parse($entry['body'], $url);
                 if ($feed) {
                     $parsed[$index] = $feed;
@@ -352,11 +355,11 @@ class SimpleRssFeedReaderHelper
                 }
 
                 $this->report('Could not load the feed '.$url.' ('.($result['ok'] ? 'not a valid RSS/Atom feed' : $result['error']).')');
-                $entry = $entries[$index];
-                if ($entry) {
-                    // keep serving the last good copy; try again after the retry interval
-                    $entry['checked'] = $now;
-                    $this->cache->store($entry, md5($url));
+                // keep serving the last good copy (if any); try again after the retry interval
+                $entry = $entries[$index] ? $entries[$index] : array('fetched' => 0, 'checked' => 0, 'body' => '');
+                $entry['checked'] = $now;
+                $this->cache->store($entry, md5($url));
+                if ($entry['body'] !== '') {
                     $feed = SimpleRssFeedReaderParser::parse($entry['body'], $url);
                     if ($feed) {
                         $parsed[$index] = $feed;
@@ -526,6 +529,8 @@ class SimpleRssFeedReaderHelper
                 $thumbs = array();
                 $isImage = $result['ok'] && SimpleRssFeedReaderImage::detectFormat($result['body']) !== '';
                 if ($isImage) {
+                    // Marker first: if processing dies (e.g. out of memory), later views use wsrv.nl instead of retrying
+                    @file_put_contents($dir.'/'.$hash.'.fail', 'wsrv');
                     foreach ($widths as $kind => $width) {
                         $tmpName = $hash.'_'.$width.'_tmp.webp';
                         $dims = $this->image->makeWebp($result['body'], $width, $dir.'/'.$tmpName);
@@ -542,6 +547,7 @@ class SimpleRssFeedReaderHelper
                     }
                 }
                 if (count($thumbs) === count($widths)) {
+                    @unlink($dir.'/'.$hash.'.fail');
                     $found[$src] = $thumbs;
                     continue;
                 }

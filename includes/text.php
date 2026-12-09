@@ -183,7 +183,7 @@ class SimpleRssFeedReaderText
                 return $inner;
             }
             $attributes .= ' href="'.self::e($href).'"';
-            $title = trim($node->getAttribute('title'));
+            $title = trim(str_replace(array('"', "'", '<', '>', '`'), '', $node->getAttribute('title')));
             if ($title !== '') {
                 $attributes .= ' title="'.self::e($title).'"';
             }
@@ -203,7 +203,8 @@ class SimpleRssFeedReaderText
         if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
             return '';
         }
-        $url = str_replace(' ', '%20', $url);
+        // Encode characters that could close an HTML attribute, even if an old override decodes entities once
+        $url = str_replace(array(' ', '"', "'", '<', '>', '`'), array('%20', '%22', '%27', '%3C', '%3E', '%60'), $url);
 
         if (substr($url, 0, 2) === '//') {
             $url = 'https:'.$url;
@@ -232,6 +233,14 @@ class SimpleRssFeedReaderText
             return '';
         }
         return $url;
+    }
+
+    /**
+     * Escape for HTML, keeping existing entities (for admin-entered text such as "More &raquo;").
+     */
+    public static function eKeep($string)
+    {
+        return htmlspecialchars((string) $string, ENT_QUOTES, 'UTF-8', false);
     }
 
     /**

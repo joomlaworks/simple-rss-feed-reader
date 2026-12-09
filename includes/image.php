@@ -22,6 +22,9 @@ class SimpleRssFeedReaderImage
     /** Force one engine ('imagick', 'gmagick' or 'gd'); null = automatic */
     public $engine = null;
 
+    /** Memory limit in bytes for GD decoding checks; null = PHP's memory_limit */
+    public $memoryLimit = null;
+
     /** Engine preference order (GD always last) */
     protected static $order = array('imagick', 'gmagick', 'gd');
 
@@ -265,6 +268,11 @@ class SimpleRssFeedReaderImage
 
     protected function convertGd($bytes, $format, $width, $dest)
     {
+        // GD decodes the whole image in PHP's memory: refuse images that would exhaust it (a fatal error)
+        $info = @getimagesizefromstring($bytes);
+        if ($info && !$this->fitsInMemory($info[0], $info[1], $width)) {
+            return false;
+        }
         $source = @imagecreatefromstring($bytes);
         if (!$source) {
             return false;
@@ -291,6 +299,39 @@ class SimpleRssFeedReaderImage
             imagedestroy($target);
         }
         return $written ? $size : false;
+    }
+
+    /**
+     * Is there enough free memory to decode a $width x $height image (plus the target and a rotation copy)?
+     */
+    protected function fitsInMemory($width, $height, $targetWidth)
+    {
+        $limit = $this->memoryLimit !== null ? (int) $this->memoryLimit : self::bytes(ini_get('memory_limit'));
+        if ($limit <= 0) {
+            return true; // unlimited
+        }
+        $needed = ($width * $height * 5 * 2) + ($targetWidth * $targetWidth * 5) + 2097152;
+        return memory_get_usage() + $needed < $limit;
+    }
+
+    protected static function bytes($value)
+    {
+        $value = trim((string) $value);
+        if ($value === '' || $value === '-1') {
+            return -1;
+        }
+        $number = (int) $value;
+        switch (strtolower(substr($value, -1))) {
+            case 'g':
+                $number *= 1024;
+                // no break
+            case 'm':
+                $number *= 1024;
+                // no break
+            case 'k':
+                $number *= 1024;
+        }
+        return $number;
     }
 
     /**
