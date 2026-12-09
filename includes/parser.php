@@ -1,0 +1,376 @@
+<?php
+/**
+ * @version    5.0
+ * @package    Simple RSS Feed Reader (module)
+ * @author     JoomlaWorks - https://www.joomlaworks.net
+ * @copyright  Copyright (c) 2006 - 2026 JoomlaWorks Ltd. All rights reserved.
+ * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
+ */
+
+// no direct access
+defined('_JEXEC') or die('Restricted access');
+
+/**
+ * Feed parser for RSS 0.9x/2.0, RSS 1.0 (RDF) and Atom 1.0.
+ * Returns raw (unescaped) text values; escaping happens in the helper.
+ */
+class SimpleRssFeedReaderParser
+{
+    const NS_ATOM    = 'http://www.w3.org/2005/Atom';
+    const NS_RSS1    = 'http://purl.org/rss/1.0/';
+    const NS_RDF     = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
+    const NS_DC      = 'http://purl.org/dc/elements/1.1/';
+    const NS_CONTENT = 'http://purl.org/rss/1.0/modules/content/';
+    const NS_MEDIA   = 'http://search.yahoo.com/mrss/';
+
+    /**
+     * Parse a feed document.
+     *
+     * @param   string  $xml           The raw feed document
+     * @param   string  $subscribeUrl  The URL the feed was fetched from
+     *
+     * @return  stdClass|false  {title, link, subscribeUrl, timestamp, items[]}; false if not a feed
+     */
+    public static function parse($xml, $subscribeUrl)
+    {
+        $xml = self::prepare($xml);
+        if ($xml === '') {
+            return false;
+        }
+
+        $previous = libxml_use_internal_errors(true);
+        $entityLoader = null;
+        if (PHP_VERSION_ID < 80000 && function_exists('libxml_disable_entity_loader')) {
+            $entityLoader = libxml_disable_entity_loader(true);
+        }
+        $options = LIBXML_NOCDATA | (defined('LIBXML_NONET') ? LIBXML_NONET : 0);
+        $doc = simplexml_load_string($xml, 'SimpleXMLElement', $options);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if ($entityLoader !== null) {
+            libxml_disable_entity_loader($entityLoader);
+        }
+
+        if ($doc === false) {
+            return false;
+        }
+
+        $root = strtolower($doc->getName());
+        if ($root === 'rss') {
+            return self::parseRss($doc, $subscribeUrl);
+        }
+        if ($root === 'rdf') {
+            return self::parseRdf($doc, $subscribeUrl);
+        }
+        if ($root === 'feed') {
+            return self::parseAtom($doc, $subscribeUrl);
+        }
+        return false;
+    }
+
+    /**
+     * Strip BOM and anything before the XML declaration or root element.
+     */
+    protected static function prepare($xml)
+    {
+        $xml = (string) $xml;
+        if (substr($xml, 0, 3) === "\xEF\xBB\xBF") {
+            $xml = substr($xml, 3);
+        }
+        $xml = ltrim($xml);
+        $start = strpos($xml, '<');
+        if ($start === false) {
+            return '';
+        }
+        return substr($xml, $start);
+    }
+
+    protected static function newFeed($title, $link, $subscribeUrl, $date)
+    {
+        $feed = new stdClass();
+        $feed->title        = self::text($title);
+        $feed->subscribeUrl = (string) $subscribeUrl;
+        $feed->link         = SimpleRssFeedReaderText::safeUrl(self::text($link), $subscribeUrl);
+        $feed->timestamp    = self::timestamp($date);
+        $feed->items        = array();
+        return $feed;
+    }
+
+    protected static function parseRss($doc, $subscribeUrl)
+    {
+        $channel = $doc->channel;
+        if (!$channel) {
+            return false;
+        }
+        $channelDc = $channel->children(self::NS_DC);
+        $feed = self::newFeed(
+            $channel->title,
+            $channel->link,
+            $subscribeUrl,
+            self::text($channel->pubDate) !== '' ? $channel->pubDate : $channelDc->date
+        );
+        $base = $feed->link !== '' ? $feed->link : $subscribeUrl;
+
+        $items = $channel->item;
+        if (!count($items)) {
+            $items = $doc->item; // RSS 0.9x puts items next to the channel
+        }
+        foreach ($items as $entry) {
+            $dc = $entry->children(self::NS_DC);
+            $content = $entry->children(self::NS_CONTENT);
+
+            $description = self::text($entry->description);
+            $encoded = self::text($content->encoded);
+            if ($description === '') {
+                $description = $encoded;
+            }
+
+            $item = new stdClass();
+            $item->title       = self::text($entry->title);
+            $item->link        = SimpleRssFeedReaderText::safeUrl(self::text($entry->link) !== '' ? self::text($entry->link) : self::text($entry->guid), $base);
+            $item->timestamp   = self::timestamp(self::text($entry->pubDate) !== '' ? $entry->pubDate : $dc->date);
+            $item->description = $description;
+            $item->author      = self::text($entry->author) !== '' ? self::text($entry->author) : self::text($dc->creator);
+
+            $images = self::mediaImages($entry, $base);
+            foreach ($entry->enclosure as $enclosure) {
+                if (stripos((string) $enclosure['type'], 'image/') === 0) {
+                    $images[] = SimpleRssFeedReaderText::safeUrl((string) $enclosure['url'], $base);
+                }
+            }
+            $images = array_merge($images, self::htmlImages($description.' '.($encoded !== $description ? $encoded : ''), $base));
+            $item->images = self::uniqueUrls($images);
+
+            $feed->items[] = $item;
+        }
+        return $feed;
+    }
+
+    protected static function parseRdf($doc, $subscribeUrl)
+    {
+        $rss = $doc->children(self::NS_RSS1);
+        $channel = $rss->channel;
+        $channelDc = $channel ? $channel->children(self::NS_DC) : null;
+        $feed = self::newFeed(
+            $channel ? $channel->title : '',
+            $channel ? $channel->link : '',
+            $subscribeUrl,
+            $channelDc ? $channelDc->date : ''
+        );
+        $base = $feed->link !== '' ? $feed->link : $subscribeUrl;
+
+        foreach ($rss->item as $entry) {
+            $dc = $entry->children(self::NS_DC);
+            $content = $entry->children(self::NS_CONTENT);
+            $description = self::text($entry->description);
+            if ($description === '') {
+                $description = self::text($content->encoded);
+            }
+
+            $item = new stdClass();
+            $item->title       = self::text($entry->title);
+            $item->link        = SimpleRssFeedReaderText::safeUrl(self::text($entry->link), $base);
+            $item->timestamp   = self::timestamp($dc->date);
+            $item->description = $description;
+            $item->author      = self::text($dc->creator);
+            $item->images      = self::uniqueUrls(array_merge(self::mediaImages($entry, $base), self::htmlImages($description, $base)));
+
+            $feed->items[] = $item;
+        }
+        return $feed;
+    }
+
+    protected static function parseAtom($doc, $subscribeUrl)
+    {
+        $atom = $doc->children(self::NS_ATOM);
+        if (!count($atom)) {
+            $atom = $doc; // Atom without (or with an old) namespace
+        }
+        $feed = self::newFeed($atom->title, self::atomLink($atom), $subscribeUrl, $atom->updated);
+        $base = $feed->link !== '' ? $feed->link : $subscribeUrl;
+
+        foreach ($atom->entry as $node) {
+            $entry = count($node->children(self::NS_ATOM)) ? $node->children(self::NS_ATOM) : $node;
+
+            $description = self::text($entry->content);
+            if ($description === '') {
+                $description = self::text($entry->summary);
+            }
+
+            $item = new stdClass();
+            $item->title       = self::text($entry->title);
+            $item->link        = SimpleRssFeedReaderText::safeUrl(self::atomLink($entry), $base);
+            $item->timestamp   = self::timestamp(self::text($entry->published) !== '' ? $entry->published : $entry->updated);
+            $item->description = $description;
+            $item->author      = $entry->author ? self::text($entry->author->name) : '';
+
+            $images = self::mediaImages($node, $base);
+            foreach ($entry->link as $link) {
+                $attributes = $link->attributes();
+                if ((string) $attributes['rel'] === 'enclosure' && stripos((string) $attributes['type'], 'image/') === 0) {
+                    $images[] = SimpleRssFeedReaderText::safeUrl((string) $attributes['href'], $base);
+                }
+            }
+            $images = array_merge($images, self::htmlImages($description, $base));
+            $item->images = self::uniqueUrls($images);
+
+            $feed->items[] = $item;
+        }
+        return $feed;
+    }
+
+    /**
+     * The best link of an Atom feed or entry: rel="alternate", then a link without rel, then the first link.
+     */
+    protected static function atomLink($node)
+    {
+        $first = '';
+        $noRel = '';
+        foreach ($node->link as $link) {
+            $attributes = $link->attributes();
+            $rel = (string) $attributes['rel'];
+            $href = trim((string) $attributes['href']);
+            if ($href === '') {
+                continue;
+            }
+            if ($rel === 'alternate') {
+                return $href;
+            }
+            if ($rel === '' && $noRel === '') {
+                $noRel = $href;
+            }
+            if ($first === '' && $rel !== 'self' && $rel !== 'enclosure') {
+                $first = $href;
+            }
+        }
+        return $noRel !== '' ? $noRel : $first;
+    }
+
+    /**
+     * Images from Media RSS (media:content, media:thumbnail, also inside media:group), largest first.
+     */
+    protected static function mediaImages($entry, $base)
+    {
+        $found = array();
+        $media = $entry->children(self::NS_MEDIA);
+        $nodes = array();
+        foreach (array($media, $media->group) as $container) {
+            if (!$container) {
+                continue;
+            }
+            foreach ($container->content as $node) {
+                $nodes[] = $node;
+            }
+            foreach ($container->thumbnail as $node) {
+                $nodes[] = $node;
+            }
+        }
+        $order = 0;
+        foreach ($nodes as $node) {
+            $attributes = $node->attributes();
+            $url = (string) $attributes['url'];
+            $medium = strtolower((string) $attributes['medium']);
+            $type = strtolower((string) $attributes['type']);
+            if ($url === '') {
+                continue;
+            }
+            if ($node->getName() === 'content' && $medium !== 'image' && strpos($type, 'image/') !== 0 && !preg_match('#\.(jpe?g|png|gif|webp|avif|heic|heif)(\?|$)#i', $url)) {
+                continue;
+            }
+            $url = SimpleRssFeedReaderText::safeUrl($url, $base);
+            if ($url === '') {
+                continue;
+            }
+            $found[] = array('url' => $url, 'width' => (int) $attributes['width'], 'order' => $order++);
+        }
+        usort($found, array('SimpleRssFeedReaderParser', 'compareMedia'));
+        $urls = array();
+        foreach ($found as $image) {
+            $urls[] = $image['url'];
+        }
+        return $urls;
+    }
+
+    public static function compareMedia($a, $b)
+    {
+        if ($a['width'] === $b['width']) {
+            return $a['order'] - $b['order'];
+        }
+        return $b['width'] - $a['width'];
+    }
+
+    /**
+     * Images referenced by <img> tags in HTML content, skipping tracking pixels and data: URIs.
+     */
+    protected static function htmlImages($html, $base)
+    {
+        $urls = array();
+        if (stripos($html, '<img') === false || !preg_match_all('#<img\s[^>]*>#is', $html, $matches)) {
+            return $urls;
+        }
+        foreach ($matches[0] as $tag) {
+            $attributes = array();
+            if (preg_match_all('#([a-z][a-z0-9_:-]*)\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))#i', $tag, $pairs, PREG_SET_ORDER)) {
+                foreach ($pairs as $pair) {
+                    $value = isset($pair[5]) && $pair[5] !== '' ? $pair[5] : (isset($pair[4]) && $pair[4] !== '' ? $pair[4] : $pair[3]);
+                    $attributes[strtolower($pair[1])] = html_entity_decode($value, ENT_QUOTES, 'UTF-8');
+                }
+            }
+            if ((isset($attributes['width']) && (int) $attributes['width'] === 1) || (isset($attributes['height']) && (int) $attributes['height'] === 1)) {
+                continue;
+            }
+            $candidates = array();
+            foreach (array('data-src', 'data-lazy-src', 'data-original', 'src') as $name) {
+                if (!empty($attributes[$name])) {
+                    $candidates[] = $attributes[$name];
+                }
+            }
+            if (!empty($attributes['srcset'])) {
+                $first = explode(',', $attributes['srcset']);
+                $first = preg_split('/\s+/', trim($first[0]));
+                $candidates[] = $first[0];
+            }
+            foreach ($candidates as $candidate) {
+                $url = SimpleRssFeedReaderText::safeUrl($candidate, $base);
+                if ($url !== '' && !self::isTrackingPixel($url)) {
+                    $urls[] = $url;
+                    break;
+                }
+            }
+        }
+        return $urls;
+    }
+
+    protected static function isTrackingPixel($url)
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        return $host === 'feeds.feedburner.com' || strpos($path, '/~r/') !== false || strpos($path, '/~ff/') !== false;
+    }
+
+    protected static function uniqueUrls($urls)
+    {
+        $out = array();
+        foreach ($urls as $url) {
+            if ($url !== '' && !in_array($url, $out)) {
+                $out[] = $url;
+            }
+        }
+        return $out;
+    }
+
+    protected static function text($node)
+    {
+        return trim((string) $node);
+    }
+
+    protected static function timestamp($value)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return 0;
+        }
+        $time = strtotime($value);
+        return ($time === false || $time < 0) ? 0 : $time;
+    }
+}
