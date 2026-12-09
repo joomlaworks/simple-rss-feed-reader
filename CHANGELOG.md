@@ -10,6 +10,7 @@
 - Images are also picked from Media RSS, enclosures and lazy-loaded `<img>` tags, and no longer need a file extension in their URL
 - The wsrv.nl option now uses wsrv.nl directly and requests WebP
 - New "Warm up cache" and "Clear cache" buttons in the module settings
+- Show/Hide and Yes/No settings are shown as compact pill toggles, the same on Joomla 1.5 to 6 (stored values are unchanged)
 - Feed item categories can now be shown (new settings: show/hide and a maximum per item). WordPress feeds list both a post's categories and its tags; Atom categories and RSS 1.0 `dc:subject` are read too. Shown by default for new modules, hidden on existing ones until switched on
 - Atom entries with XHTML content keep their formatting; an RSS `<guid>` is used as the item link only when it's a permalink URL
 - Unused thumbnails are deleted automatically after a number of days (new setting), as are the thumbnail folders of modules that are no longer displayed (e.g. deleted ones)

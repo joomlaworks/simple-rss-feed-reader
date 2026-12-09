@@ -24,25 +24,25 @@
         <option value="random">MOD_JW_SRFR_RANDOM</option>
         </param>
         <param name="" type="header" default="MOD_JW_SRFR_FEED_CONTENT_OPTIONS" label="" description="" />
-        <param name="feedItemTitle" type="radio" default="1" label="MOD_JW_SRFR_FEED_ITEM_TITLE" description="MOD_JW_SRFR_DISPLAY_THE_SYNDICATED_ARTICLE_TITLE_OR_NOT">
+        <param name="feedItemTitle" type="srfrswitch" default="1" label="MOD_JW_SRFR_FEED_ITEM_TITLE" description="MOD_JW_SRFR_DISPLAY_THE_SYNDICATED_ARTICLE_TITLE_OR_NOT">
         <option value="0">MOD_JW_SRFR_HIDE</option>
         <option value="1">MOD_JW_SRFR_SHOW</option>
         </param>
-        <param name="feedItemDate" type="radio" default="1" label="MOD_JW_SRFR_FEED_ITEM_DATE_TIME" description="MOD_JW_SRFR_THIS_IS_USUALLY_THE_PUBLICATION_TIMESTAMP_OF_EACH_SYNDICATED_ARTICLE_ALSO_KNOWN_AS_ARTICLE_CREATION_TIMESTAMP">
+        <param name="feedItemDate" type="srfrswitch" default="1" label="MOD_JW_SRFR_FEED_ITEM_DATE_TIME" description="MOD_JW_SRFR_THIS_IS_USUALLY_THE_PUBLICATION_TIMESTAMP_OF_EACH_SYNDICATED_ARTICLE_ALSO_KNOWN_AS_ARTICLE_CREATION_TIMESTAMP">
         <option value="0">MOD_JW_SRFR_HIDE</option>
         <option value="1">MOD_JW_SRFR_SHOW</option>
         </param>
         <param name="feedItemDateFormat" type="srfrtext" default="M j, Y &#124; H:i" label="MOD_JW_SRFR_DATE_TIME_FORMAT" description="MOD_JW_SRFR_DATE_TIME_FORMAT_DESC" />
-        <param name="feedItemCategories" type="radio" default="1" label="MOD_JW_SRFR_FEED_ITEM_CATEGORIES" description="MOD_JW_SRFR_FEED_ITEM_CATEGORIES_DESC">
+        <param name="feedItemCategories" type="srfrswitch" default="1" label="MOD_JW_SRFR_FEED_ITEM_CATEGORIES" description="MOD_JW_SRFR_FEED_ITEM_CATEGORIES_DESC">
         <option value="0">MOD_JW_SRFR_HIDE</option>
         <option value="1">MOD_JW_SRFR_SHOW</option>
         </param>
         <param name="feedItemCategoriesLimit" type="text" default="5" size="4" label="MOD_JW_SRFR_FEED_ITEM_CATEGORIES_LIMIT" description="MOD_JW_SRFR_FEED_ITEM_CATEGORIES_LIMIT_DESC" />
-        <param name="feedTitle" type="radio" default="1" label="MOD_JW_SRFR_FEED_TITLE_SOURCE_SITE_NAME" description="">
+        <param name="feedTitle" type="srfrswitch" default="1" label="MOD_JW_SRFR_FEED_TITLE_SOURCE_SITE_NAME" description="">
         <option value="0">MOD_JW_SRFR_HIDE</option>
         <option value="1">MOD_JW_SRFR_SHOW</option>
         </param>
-        <param name="feedItemDescription" type="radio" default="1" label="MOD_JW_SRFR_FEED_ITEM_DESCRIPTION" description="">
+        <param name="feedItemDescription" type="srfrswitch" default="1" label="MOD_JW_SRFR_FEED_ITEM_DESCRIPTION" description="">
         <option value="0">MOD_JW_SRFR_HIDE</option>
         <option value="1">MOD_JW_SRFR_SHOW</option>
         </param>
@@ -50,18 +50,18 @@
         <param name="feedItemImageHandling" type="srfrimages" default="webp" label="MOD_JW_SRFR_IMAGE_HANDLING_WITHIN_FEED_ITEM_DESCRIPTION" description="MOD_JW_SRFR_IMAGE_HANDLING_DESC" />
         <param name="feedItemImageResizeWidth" type="text" default="200" size="4" label="MOD_JW_SRFR_IMAGE_RESIZE_WIDTH_PX" description="MOD_JW_SRFR_IMAGE_RESIZE_WIDTH_PX_DESC" />
         <param name="feedItemImageResizeWidthMobile" type="text" default="0" size="4" label="MOD_JW_SRFR_IMAGE_RESIZE_WIDTH_MOBILE_PX" description="MOD_JW_SRFR_IMAGE_RESIZE_WIDTH_MOBILE_PX_DESC" />
-        <param name="feedItemReadMore" type="radio" default="1" label="MOD_JW_SRFR_READ_MORE_LINK" description="">
+        <param name="feedItemReadMore" type="srfrswitch" default="1" label="MOD_JW_SRFR_READ_MORE_LINK" description="">
         <option value="0">MOD_JW_SRFR_HIDE</option>
         <option value="1">MOD_JW_SRFR_SHOW</option>
         </param>
-        <param name="feedLinkRel" type="radio" default="0" label="MOD_JW_SRFR_LINK_REL" description="MOD_JW_SRFR_LINK_REL_DESC">
+        <param name="feedLinkRel" type="srfrswitch" default="0" label="MOD_JW_SRFR_LINK_REL" description="MOD_JW_SRFR_LINK_REL_DESC">
         <option value="0">MOD_JW_SRFR_NO</option>
         <option value="1">MOD_JW_SRFR_YES</option>
         </param>
         <param name="" type="header" default="MOD_JW_SRFR_ADDITIONAL_CONTENT_OPTIONS" label="" description="" />
         <param name="feedsBlockPreText" type="textarea" default="" label="MOD_JW_SRFR_DESCRIPTION_TEXT_AT_THE_TOP_OF_THE_FEEDS_BLOCK_OPTIONAL" description="" cols="40" rows="4" filter="raw" />
         <param name="feedsBlockPostText" type="textarea" default="" label="MOD_JW_SRFR_DESCRIPTION_TEXT_AT_THE_BOTTOM_OF_THE_FEEDS_BLOCK_OPTIONAL" description="" cols="40" rows="4" filter="raw" />
-        <param name="feedsBlockPostLink" type="radio" default="0" label="MOD_JW_SRFR_ENABLE_CUSTOM_LINK_AT_THE_BOTTOM_OF_THE_FEEDS_BLOCK" description="">
+        <param name="feedsBlockPostLink" type="srfrswitch" default="0" label="MOD_JW_SRFR_ENABLE_CUSTOM_LINK_AT_THE_BOTTOM_OF_THE_FEEDS_BLOCK" description="">
         <option value="0">MOD_JW_SRFR_NO</option>
         <option value="1">MOD_JW_SRFR_YES</option>
         </param>
