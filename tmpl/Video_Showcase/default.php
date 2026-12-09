@@ -11,7 +11,8 @@
 defined('_JEXEC') or die('Restricted access');
 
 /*
- * Video showcase: the latest video in a large player, the others in a list next to it.
+ * Video showcase: the latest video in a large player, the others in a list next to it; titles only (no
+ * descriptions, categories or 'read more' links), so the player and the list stay balanced.
  * YouTube and Vimeo links play in place (the player loads only when a video is played, from youtube-nocookie.com
  * or with Vimeo's "do not track"); other links open in a new window. Icons: Bootstrap Icons (MIT).
  */
@@ -110,18 +111,6 @@ $srfrIconArrow = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
 
                 <?php if($feedItemTitle): ?>
                 <h3 class="srfrVideoTitle"><a target="_blank"<?php echo $feedLinkRel; ?> href="<?php echo $feed->itemLink; ?>"><?php echo $feed->itemTitle; ?></a></h3>
-                <?php endif; ?>
-
-                <?php if (!empty($feedItemCategories) && !empty($feed->itemCategories)): ?>
-                <span class="srfrCategories"><?php echo JText::_('MOD_JW_SRFR_CATEGORIES'); ?>: <?php foreach ($feed->itemCategories as $i => $category): ?><?php echo $i ? ', ' : ''; ?><span class="srfrCategory"><?php echo $category; ?></span><?php endforeach; ?></span>
-                <?php endif; ?>
-
-                <?php if($feedItemDescription && $feed->itemDescription): ?>
-                <div class="srfrVideoDescription"><?php echo $feed->itemDescription; ?></div>
-                <?php endif; ?>
-
-                <?php if($feedItemReadMore): ?>
-                <a class="srfrReadMore" target="_blank"<?php echo $feedLinkRel; ?> href="<?php echo $feed->itemLink; ?>"><?php echo JText::_('MOD_JW_SRFR_READ_MORE'); ?></a>
                 <?php endif; ?>
             </article>
             <?php endforeach; ?>

@@ -14,9 +14,10 @@
     --srfr-video-text: #141414;
     --srfr-video-muted: #6b6b6b;
     --srfr-video-line: #e6e6e6;
-    --srfr-video-accent: #c8f031;       /* play buttons */
-    --srfr-video-accent-ink: #141414;   /* icon on the accent */
-    --srfr-video-date: #5a7a00;         /* dates: the accent, dark enough to read on white */
+    --srfr-video-play-bg: #fff;         /* play buttons */
+    --srfr-video-play-icon: #141414;    /* play icon */
+    --srfr-video-play-shadow: 0 4px 18px rgb(0 0 0 / .35);
+    --srfr-video-date: #141414;         /* dates */
     --srfr-video-radius: 6px;
     --srfr-video-gap: clamp(1rem, 3cqi, 2.5rem);
     --srfr-video-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -54,19 +55,16 @@
 .srfrVideoPoster {position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease;}
 .srfrVideoPlay:hover .srfrVideoPoster {transform: scale(1.02);}
 .srfrVideoPlayer iframe {position: absolute; inset: 0; width: 100%; height: 100%; border: 0;}
-.srfrVideoPlayIcon {position: relative; display: grid; place-items: center; width: clamp(3rem, 12cqi, 7rem); aspect-ratio: 1; border-radius: 50%; background: var(--srfr-video-accent); color: var(--srfr-video-accent-ink); font-size: clamp(1.5rem, 6cqi, 3.5rem); box-shadow: 0 6px 24px rgb(0 0 0 / .25); transition: transform .2s ease;}
+.srfrVideoPlayIcon {position: relative; display: grid; place-items: center; width: clamp(3rem, 12cqi, 7rem); aspect-ratio: 1; border-radius: 50%; background: var(--srfr-video-play-bg); color: var(--srfr-video-play-icon); font-size: clamp(1.5rem, 6cqi, 3.5rem); box-shadow: var(--srfr-video-play-shadow); transition: transform .2s ease;}
 .srfrVideoPlayIcon .bi {translate: 6% 0;}
 .srfrVideoPlay:hover .srfrVideoPlayIcon,
 .srfrVideoPlay:focus-visible .srfrVideoPlayIcon {transform: scale(1.08);}
-.srfrVideoPlay:focus-visible {outline: 3px solid var(--srfr-video-accent); outline-offset: -3px;}
+.srfrVideoPlay:focus-visible {outline: 3px solid var(--srfr-video-play-bg); outline-offset: -3px;}
 
 .srfrVideoShowcase .srfrFeedItemDate {display: block; font-family: var(--srfr-video-mono); font-size: .8rem; font-weight: 700; letter-spacing: .12em; color: var(--srfr-video-date);}
 .srfrVideoFeature > .srfrFeedItemDate {margin: 1.25rem 0 .5rem;}
 .srfrVideoTitle {margin: .75rem 0 0; font-size: clamp(1.5rem, 5.5cqi, 3.25rem); font-weight: 800; line-height: 1.05; letter-spacing: -.035em; text-wrap: balance;}
 .srfrVideoFeature > .srfrFeedItemDate + .srfrVideoTitle {margin-top: 0;}
-.srfrVideoShowcase .srfrCategories {display: block; margin-top: .75rem; color: var(--srfr-video-muted); font-size: .875rem;}
-.srfrVideoDescription {margin-top: 1rem; color: var(--srfr-video-muted); line-height: 1.6; max-width: 70ch; overflow-wrap: anywhere;}
-.srfrVideoShowcase .srfrReadMore {display: inline-block; margin-top: .75rem; font-weight: 600; text-decoration: underline; text-underline-offset: .15em;}
 
 /* List of the other videos */
 .srfrVideoAsideTitle {margin: 0; padding-bottom: 1rem; border-bottom: 1px solid var(--srfr-video-line); font-family: var(--srfr-video-mono); font-size: .75rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--srfr-video-muted);}
@@ -77,7 +75,7 @@
 .srfrVideoThumb {position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--srfr-video-radius); background: var(--srfr-video-line);}
 .srfrVideoThumb img {width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s ease;}
 .srfrVideoLink:hover .srfrVideoThumb img {transform: scale(1.04);}
-.srfrVideoThumb .srfrVideoPlayIcon {position: absolute; left: .5rem; bottom: .5rem; width: 1.75rem; font-size: 1rem; box-shadow: none;}
+.srfrVideoThumb .srfrVideoPlayIcon {position: absolute; left: .5rem; bottom: .5rem; width: 1.75rem; font-size: 1rem; box-shadow: 0 1px 6px rgb(0 0 0 / .35);}
 .srfrVideoMeta {display: flex; flex-direction: column; gap: .4rem; min-width: 0;}
 .srfrVideoItemTitle {font-weight: 700; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;}
 .srfrVideoAll {display: inline-flex; align-items: center; gap: .5em; margin-top: 1.25rem; font-family: var(--srfr-video-mono); font-size: .75rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;}
