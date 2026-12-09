@@ -23,7 +23,5 @@ Desktop.ini
 *~
 dist/
 
-### Development files (kept locally, not versioned) ###
+### Development files: tests, build script, specs & plans (kept locally, not versioned) ###
 /tests/
-/docs/
-/build.sh
