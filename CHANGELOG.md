@@ -29,6 +29,8 @@
 - Dates are now marked up with the `<time>` element and a machine-readable `datetime` attribute (CSS: `.srfrFeedItemDate` is now a `<time>`, not a `<span>`); items without a date no longer print an empty date
 - Fixed: odd/even row classes were swapped
 - New option to add rel="noopener noreferrer" to links opening in a new window (off by default)
+- New "Video_Showcase" sub-template: the latest video in a large player with the other videos listed next to it (like a video channel page), in a light colour scheme. YouTube and Vimeo links play in place (the player loads only when a video is played, from youtube-nocookie.com / with Vimeo's "do not track"); picking a video from the list plays it in the player. "Subscribe" button for YouTube channel feeds. Vanilla JS, CSS Grid/Flexbox with container queries (it adapts to the width of its module position), Bootstrap Icons; colours can be changed with CSS custom properties
+- YouTube playlist feeds link to their channel (Atom feeds without a web link use their author's URL)
 - New logo
 - Removed: redir.php, the `DS` constant
 

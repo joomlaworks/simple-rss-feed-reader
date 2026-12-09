@@ -1,0 +1,92 @@
+/**
+ * @version    5.0
+ * @package    Simple RSS Feed Reader (module)
+ * @author     JoomlaWorks - https://www.joomlaworks.net
+ * @copyright  Copyright (c) 2006 - 2026 JoomlaWorks Ltd. All rights reserved.
+ * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
+ */
+
+/* Template: Video Showcase (light) */
+
+/* Theme: override these custom properties in your template to restyle the layout */
+.srfrVideoShowcase {
+    --srfr-video-bg: #fff;
+    --srfr-video-text: #141414;
+    --srfr-video-muted: #6b6b6b;
+    --srfr-video-line: #e6e6e6;
+    --srfr-video-accent: #c8f031;       /* play buttons */
+    --srfr-video-accent-ink: #141414;   /* icon on the accent */
+    --srfr-video-date: #5a7a00;         /* dates: the accent, dark enough to read on white */
+    --srfr-video-radius: 6px;
+    --srfr-video-gap: clamp(1rem, 3cqi, 2.5rem);
+    --srfr-video-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+    container-type: inline-size;
+    background: var(--srfr-video-bg);
+    color: var(--srfr-video-text);
+}
+.srfrVideoShowcase *,
+.srfrVideoShowcase *::before,
+.srfrVideoShowcase *::after {box-sizing: border-box;}
+.srfrVideoShowcase a {color: inherit; text-decoration: none;}
+.srfrVideoShowcase a:hover .srfrVideoItemTitle,
+.srfrVideoShowcase .srfrVideoTitle a:hover {text-decoration: underline; text-underline-offset: .15em;}
+.srfrVideoShowcase :focus-visible {outline: 2px solid var(--srfr-video-text); outline-offset: 3px;}
+.srfrVideoShowcase .bi {width: 1em; height: 1em; flex: none;}
+
+/* Header: channel name + subscribe */
+.srfrVideoHeader {display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin: 0 0 var(--srfr-video-gap);}
+.srfrVideoChannel {margin: 0; font-size: clamp(1.25rem, 4cqi, 2rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.1;}
+.srfrVideoSubscribe {display: inline-flex; align-items: center; gap: .6em; padding: .7em 1.4em; border: 2px solid var(--srfr-video-text); border-radius: 999px; font-family: var(--srfr-video-mono); font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; transition: background-color .2s, color .2s;}
+.srfrVideoSubscribe .bi {font-size: 1.35em;}
+.srfrVideoSubscribe:hover {background: var(--srfr-video-text); color: var(--srfr-video-bg);}
+
+/* Layout: player + list side by side when there's room */
+.srfrVideoLayout {display: grid; gap: var(--srfr-video-gap); align-items: start;}
+@container (min-width: 760px) {
+    .srfrVideoLayout {grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);}
+}
+
+/* Player */
+.srfrVideoFeature[hidden] {display: none;}
+.srfrVideoPlayer {position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--srfr-video-radius); background: #000;}
+.srfrVideoPlay {all: unset; position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer;}
+.srfrVideoPoster {position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease;}
+.srfrVideoPlay:hover .srfrVideoPoster {transform: scale(1.02);}
+.srfrVideoPlayer iframe {position: absolute; inset: 0; width: 100%; height: 100%; border: 0;}
+.srfrVideoPlayIcon {position: relative; display: grid; place-items: center; width: clamp(3rem, 12cqi, 7rem); aspect-ratio: 1; border-radius: 50%; background: var(--srfr-video-accent); color: var(--srfr-video-accent-ink); font-size: clamp(1.5rem, 6cqi, 3.5rem); box-shadow: 0 6px 24px rgb(0 0 0 / .25); transition: transform .2s ease;}
+.srfrVideoPlayIcon .bi {translate: 6% 0;}
+.srfrVideoPlay:hover .srfrVideoPlayIcon,
+.srfrVideoPlay:focus-visible .srfrVideoPlayIcon {transform: scale(1.08);}
+.srfrVideoPlay:focus-visible {outline: 3px solid var(--srfr-video-accent); outline-offset: -3px;}
+
+.srfrVideoShowcase .srfrFeedItemDate {display: block; font-family: var(--srfr-video-mono); font-size: .8rem; font-weight: 700; letter-spacing: .12em; color: var(--srfr-video-date);}
+.srfrVideoFeature > .srfrFeedItemDate {margin: 1.25rem 0 .5rem;}
+.srfrVideoTitle {margin: .75rem 0 0; font-size: clamp(1.5rem, 5.5cqi, 3.25rem); font-weight: 800; line-height: 1.05; letter-spacing: -.035em; text-wrap: balance;}
+.srfrVideoFeature > .srfrFeedItemDate + .srfrVideoTitle {margin-top: 0;}
+.srfrVideoShowcase .srfrCategories {display: block; margin-top: .75rem; color: var(--srfr-video-muted); font-size: .875rem;}
+.srfrVideoDescription {margin-top: 1rem; color: var(--srfr-video-muted); line-height: 1.6; max-width: 70ch; overflow-wrap: anywhere;}
+.srfrVideoShowcase .srfrReadMore {display: inline-block; margin-top: .75rem; font-weight: 600; text-decoration: underline; text-underline-offset: .15em;}
+
+/* List of the other videos */
+.srfrVideoAsideTitle {margin: 0; padding-bottom: 1rem; border-bottom: 1px solid var(--srfr-video-line); font-family: var(--srfr-video-mono); font-size: .75rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--srfr-video-muted);}
+.srfrVideoList {list-style: none; margin: 0; padding: 0;}
+.srfrVideoItem {border-bottom: 1px solid var(--srfr-video-line);}
+.srfrVideoItem[aria-current="true"] {display: none;} /* the video in the player */
+.srfrVideoLink {display: grid; grid-template-columns: minmax(96px, 40%) minmax(0, 1fr); gap: 1rem; padding: 1.1rem 0; align-items: start;}
+.srfrVideoThumb {position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--srfr-video-radius); background: var(--srfr-video-line);}
+.srfrVideoThumb img {width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s ease;}
+.srfrVideoLink:hover .srfrVideoThumb img {transform: scale(1.04);}
+.srfrVideoThumb .srfrVideoPlayIcon {position: absolute; left: .5rem; bottom: .5rem; width: 1.75rem; font-size: 1rem; box-shadow: none;}
+.srfrVideoMeta {display: flex; flex-direction: column; gap: .4rem; min-width: 0;}
+.srfrVideoItemTitle {font-weight: 700; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;}
+.srfrVideoAll {display: inline-flex; align-items: center; gap: .5em; margin-top: 1.25rem; font-family: var(--srfr-video-mono); font-size: .75rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;}
+.srfrVideoAll .bi {transition: translate .2s;}
+.srfrVideoAll:hover .bi {translate: .25em 0;}
+
+.srfrVideoShowcase .srfrPreText,
+.srfrVideoShowcase .srfrPostText {margin: 0 0 1rem;}
+
+@media (prefers-reduced-motion: reduce) {
+    .srfrVideoShowcase * {transition: none !important;}
+}

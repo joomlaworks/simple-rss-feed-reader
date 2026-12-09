@@ -235,7 +235,11 @@ class SimpleRssFeedReaderParser
         if (!count($atom)) {
             $atom = $doc; // Atom without (or with an old) namespace
         }
-        $feed = self::newFeed($atom->title, self::atomLink($atom), $subscribeUrl, $atom->updated);
+        $link = self::atomLink($atom);
+        if ($link === '' && $atom->author && preg_match('#^https?://#i', self::text($atom->author->uri))) {
+            $link = self::text($atom->author->uri); // e.g. YouTube playlist feeds: the channel
+        }
+        $feed = self::newFeed($atom->title, $link, $subscribeUrl, $atom->updated);
         $base = $feed->link !== '' ? $feed->link : $subscribeUrl;
 
         foreach ($atom->entry as $node) {

@@ -26,7 +26,7 @@ Feeds are stored in your site's Joomla cache (whichever cache handler your site 
 - "Warm up cache" and "Clear cache" buttons in the module's settings, per module instance
 - unused thumbnails are deleted automatically after a number of days you set
 - additional content options include pre-text, post-text and a custom link option at the bottom of the feeds block
-- MVC templating is standard - the module comes pre-packed with 3 sub-templates that will fit most sites - they also serve as a great starting point if you want to create your own
+- MVC templating is standard - the module comes pre-packed with 4 sub-templates that will fit most sites - they also serve as a great starting point if you want to create your own
 - in version 3.8.0 we added a special 3rd template that allows for rendering any YouTube Playlist's feed as a list of videos (requires the use of the AllVideos plugin - also free)
 - while working on a new site template, you can preview the module with that template's overrides by adding `?template=TEMPLATE_NAME` to the page URL
 
@@ -36,7 +36,7 @@ After you install the module, add one or more feed sources in the related box un
 
 
 ## STYLING
-The module comes with 3 sub-templates, which should be sufficient for most websites. If you want more control, you can simply override both the generated HTML and CSS, using MVC template overrides within your Joomla template. Or you can create new folders inside your template's /html/mod_jw_srfr/ folder and just select the new ones in the module's parameters.
+The module comes with 4 sub-templates (default, compact, YouTube_Playlist_with_AllVideos and Video_Showcase), which should be sufficient for most websites. If you want more control, you can simply override both the generated HTML and CSS, using MVC template overrides within your Joomla template. Or you can create new folders inside your template's /html/mod_jw_srfr/ folder and just select the new ones in the module's parameters.
 
 
 ## DEMO
