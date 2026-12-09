@@ -13,6 +13,7 @@
 - Feed item categories can now be shown (new settings: show/hide and a maximum per item). WordPress feeds list both a post's categories and its tags; Atom categories and RSS 1.0 `dc:subject` are read too. Shown by default for new modules, hidden on existing ones until switched on
 - Atom entries with XHTML content keep their formatting; an RSS `<guid>` is used as the item link only when it's a permalink URL
 - Unused thumbnails are deleted automatically after a number of days (new setting), as are the thumbnail folders of modules that are no longer displayed (e.g. deleted ones)
+- JSON Feed (1.0 and 1.1) supported
 - RSS 1.0 (RDF) feeds supported; better Atom support (published date, entries without links)
 - YouTube channel feeds (and other Media RSS feeds) now show video descriptions and titles from `media:description`/`media:title` when the feed has nothing else
 - Podcast (iTunes) feeds: episode or show artwork, author and summary/subtitle are used when an item has no image, author or description of its own

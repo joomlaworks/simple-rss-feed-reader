@@ -12,7 +12,7 @@ defined('_JEXEC') or die('Restricted access');
 
 /**
  * Feed parser for RSS 0.9x/2.0, RSS 1.0 (RDF) and Atom 1.0.
- * Returns raw (unescaped) text values; escaping happens in the helper.
+ * Returns raw (unescaped) text values; escaping happens in the helper. Also reads JSON Feed documents.
  */
 class SimpleRssFeedReaderParser
 {
@@ -34,6 +34,10 @@ class SimpleRssFeedReaderParser
      */
     public static function parse($xml, $subscribeUrl)
     {
+        $json = self::parseJson($xml, $subscribeUrl);
+        if ($json !== null) {
+            return $json;
+        }
         $xml = self::prepare($xml);
         if ($xml === '') {
             return false;
@@ -269,6 +273,98 @@ class SimpleRssFeedReaderParser
             $feed->items[] = $item;
         }
         return $feed;
+    }
+
+    /**
+     * JSON Feed 1.0 / 1.1 (https://jsonfeed.org). Returns null when the document isn't JSON at all
+     * (so it is parsed as XML), false when it is JSON but not a JSON Feed.
+     */
+    protected static function parseJson($body, $subscribeUrl)
+    {
+        $body = (string) $body;
+        if (substr($body, 0, 3) === "\xEF\xBB\xBF") {
+            $body = substr($body, 3);
+        }
+        $body = ltrim($body);
+        if ($body === '' || $body[0] !== '{') {
+            return null;
+        }
+        $data = function_exists('json_decode') ? json_decode($body, true) : null;
+        if (!is_array($data) || !isset($data['version']) || !is_string($data['version'])
+            || strpos($data['version'], 'jsonfeed.org/version/') === false) {
+            return false;
+        }
+
+        $feed = self::newFeed(self::jsonText($data, 'title'), self::jsonText($data, 'home_page_url'), $subscribeUrl, '');
+        $base = $feed->link !== '' ? $feed->link : $subscribeUrl;
+        $feedAuthor = self::jsonAuthor($data);
+
+        $items = isset($data['items']) && is_array($data['items']) ? $data['items'] : array();
+        foreach ($items as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $html = self::jsonText($entry, 'content_html');
+            $description = $html;
+            if ($description === '') {
+                $description = self::plainToHtml(self::jsonText($entry, 'content_text'));
+            }
+            if ($description === '') {
+                $description = self::plainToHtml(self::jsonText($entry, 'summary'));
+            }
+            $link = self::jsonText($entry, 'url');
+            $date = self::jsonText($entry, 'date_published');
+            $author = self::jsonAuthor($entry);
+            $tags = isset($entry['tags']) && is_array($entry['tags']) ? array_filter($entry['tags'], 'is_string') : array();
+
+            $item = new stdClass();
+            $item->title       = self::jsonText($entry, 'title');
+            $item->link        = SimpleRssFeedReaderText::safeUrl($link !== '' ? $link : self::jsonText($entry, 'external_url'), $base);
+            $item->timestamp   = self::timestamp($date !== '' ? $date : self::jsonText($entry, 'date_modified'));
+            $item->description = $description;
+            $item->author      = $author !== '' ? $author : $feedAuthor;
+            $item->categories  = self::categories($tags);
+
+            $images = array();
+            foreach (array('image', 'banner_image') as $key) {
+                $images[] = SimpleRssFeedReaderText::safeUrl(self::jsonText($entry, $key), $base);
+            }
+            if (isset($entry['attachments']) && is_array($entry['attachments'])) {
+                foreach ($entry['attachments'] as $attachment) {
+                    if (is_array($attachment) && stripos(self::jsonText($attachment, 'mime_type'), 'image/') === 0) {
+                        $images[] = SimpleRssFeedReaderText::safeUrl(self::jsonText($attachment, 'url'), $base);
+                    }
+                }
+            }
+            $images = array_merge($images, self::htmlImages($html, $base));
+            $item->images = self::uniqueUrls($images);
+
+            $feed->items[] = $item;
+        }
+        return $feed;
+    }
+
+    protected static function jsonText($data, $key)
+    {
+        if (!isset($data[$key]) || !(is_string($data[$key]) || is_int($data[$key]) || is_float($data[$key]))) {
+            return '';
+        }
+        return trim((string) $data[$key]);
+    }
+
+    /**
+     * The first author name: "authors" (1.1), else "author" (1.0).
+     */
+    protected static function jsonAuthor($data)
+    {
+        if (isset($data['authors']) && is_array($data['authors'])) {
+            foreach ($data['authors'] as $author) {
+                if (is_array($author) && self::jsonText($author, 'name') !== '') {
+                    return self::jsonText($author, 'name');
+                }
+            }
+        }
+        return isset($data['author']) && is_array($data['author']) ? self::jsonText($data['author'], 'name') : '';
     }
 
     /**

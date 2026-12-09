@@ -261,7 +261,7 @@ class SimpleRssFeedReaderHttp
         $handle = curl_init($url);
         curl_setopt($handle, CURLOPT_HEADER, false);
         curl_setopt($handle, CURLOPT_USERAGENT, $this->userAgent);
-        curl_setopt($handle, CURLOPT_HTTPHEADER, array('Accept: application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, image/*;q=0.8, */*;q=0.5'));
+        curl_setopt($handle, CURLOPT_HTTPHEADER, array('Accept: application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, image/*;q=0.8, */*;q=0.5'));
         curl_setopt($handle, CURLOPT_CONNECTTIMEOUT, max(1, min((int) $this->connectTimeout, (int) $this->timeout)));
         curl_setopt($handle, CURLOPT_TIMEOUT, max(1, (int) $this->timeout));
         curl_setopt($handle, CURLOPT_ENCODING, '');
@@ -337,7 +337,7 @@ class SimpleRssFeedReaderHttp
             'http' => array(
                 'method'          => 'GET',
                 'user_agent'      => $this->userAgent,
-                'header'          => "Accept: application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5\r\n",
+                'header'          => "Accept: application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5\r\n",
                 'timeout'         => max(1, (int) $this->timeout),
                 'follow_location' => $this->blockPrivate ? 0 : 1,
                 'max_redirects'   => $this->blockPrivate ? 1 : (int) $this->maxRedirects,

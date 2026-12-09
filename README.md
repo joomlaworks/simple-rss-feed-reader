@@ -4,7 +4,7 @@
 Simple RSS Feed Reader
 ======================
 
-Adding RSS/Atom syndicated content inside your Joomla website is now super-easy and simple with the "Simple RSS Feed Reader" module from JoomlaWorks. All you have to do is add a few feeds to the module parameters, publish the module in some position and that's it!
+Adding RSS/Atom/JSON syndicated content inside your Joomla website is now super-easy and simple with the "Simple RSS Feed Reader" module from JoomlaWorks. All you have to do is add a few feeds to the module parameters, publish the module in some position and that's it!
 You can even publish multiple feeds at the same time (meaning in the same module instance) and have them display combined!
 
 Feeds are stored in your site's Joomla cache (whichever cache handler your site uses: files, APCu, Memcached, Redis etc.) and refreshed at the interval you set in the module's parameters. This is independent of Joomla's own cache time, as you may need to have your site refreshed every 5 minutes, but have the feeds the module retrieves stored longer than 5 minutes. If a feed is temporarily unreachable, the last good copy keeps showing.
@@ -13,7 +13,7 @@ Feeds are stored in your site's Joomla cache (whichever cache handler your site 
 ## NOTABLE FEATURES
 - one input box for feeds enables you to add unlimited feeds per module instance
 - combine multiple feeds into one output list, ordered by date (newest or oldest first), randomly, or exactly as the feeds give them
-- supports RSS 2.0, RSS 1.0 (RDF) and Atom feeds
+- supports RSS 2.0, RSS 1.0 (RDF), Atom and JSON Feed feeds, plus Media RSS (e.g. YouTube) and podcast (iTunes) tags
 - show each item's categories (with WordPress feeds, these include the post's tags)
 - all feeds of a module are fetched in parallel, with a timeout you control
 - show or hide the first image of each feed item - the image is picked from Media RSS, enclosures or the item's content (lazy-loaded images included)
