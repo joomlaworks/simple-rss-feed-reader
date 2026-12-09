@@ -14,6 +14,8 @@
 - Atom entries with XHTML content keep their formatting; an RSS `<guid>` is used as the item link only when it's a permalink URL
 - Unused thumbnails are deleted automatically after a number of days (new setting), as are the thumbnail folders of modules that are no longer displayed (e.g. deleted ones)
 - RSS 1.0 (RDF) feeds supported; better Atom support (published date, entries without links)
+- YouTube channel feeds (and other Media RSS feeds) now show video descriptions and titles from `media:description`/`media:title` when the feed has nothing else
+- Podcast (iTunes) feeds: episode or show artwork, author and summary/subtitle are used when an item has no image, author or description of its own
 - Feeds with a byte order mark or a non-UTF-8 encoding (e.g. ISO-8859-7) are parsed correctly
 - Feeds whose root tag declares the same namespace (or any attribute) twice are now read instead of rejected as broken XML; this happens on WordPress sites where two plugins add the same namespace (e.g. `xmlns:media`)
 - Items with the same date from different feeds no longer replace each other; undated items are listed last

@@ -22,6 +22,7 @@ class SimpleRssFeedReaderParser
     const NS_DC      = 'http://purl.org/dc/elements/1.1/';
     const NS_CONTENT = 'http://purl.org/rss/1.0/modules/content/';
     const NS_MEDIA   = 'http://search.yahoo.com/mrss/';
+    const NS_ITUNES  = 'http://www.itunes.com/dtds/podcast-1.0.dtd';
 
     /**
      * Parse a feed document.
@@ -181,6 +182,7 @@ class SimpleRssFeedReaderParser
             }
             $images = array_merge($images, self::htmlImages($description.' '.($encoded !== $description ? $encoded : ''), $base));
             $item->images = self::uniqueUrls($images);
+            self::extensionFallbacks($item, $entry, $channel, $base);
 
             $feed->items[] = $item;
         }
@@ -216,6 +218,7 @@ class SimpleRssFeedReaderParser
             $item->author      = self::text($dc->creator);
             $item->categories  = self::categories(self::texts($dc->subject));
             $item->images      = self::uniqueUrls(array_merge(self::mediaImages($entry, $base), self::htmlImages($description, $base)));
+            self::extensionFallbacks($item, $entry, $channel, $base);
 
             $feed->items[] = $item;
         }
@@ -261,10 +264,70 @@ class SimpleRssFeedReaderParser
             }
             $images = array_merge($images, self::htmlImages($description, $base));
             $item->images = self::uniqueUrls($images);
+            self::extensionFallbacks($item, $node, $doc, $base);
 
             $feed->items[] = $item;
         }
         return $feed;
+    }
+
+    /**
+     * Fills what the core feed format left empty from Media RSS (title, description: e.g. YouTube) and
+     * iTunes podcast tags (author, summary/subtitle, episode artwork, then show artwork). Never overrides.
+     */
+    protected static function extensionFallbacks($item, $entry, $channel, $base)
+    {
+        $media = $entry->children(self::NS_MEDIA);
+        $itunes = $entry->children(self::NS_ITUNES);
+        $show = $channel ? $channel->children(self::NS_ITUNES) : null;
+
+        if ($item->title === '') {
+            $item->title = self::firstText(array($media->title, $media->group ? $media->group->title : null));
+        }
+        if ($item->description === '') {
+            foreach (array($media->description, $media->group ? $media->group->description : null) as $node) {
+                if ($node && self::text($node) !== '') {
+                    $attributes = $node->attributes();
+                    $item->description = strtolower((string) $attributes['type']) === 'html' ? self::text($node) : self::plainToHtml(self::text($node));
+                    break;
+                }
+            }
+        }
+        if ($item->description === '') {
+            $summary = self::firstText(array($itunes->summary, $itunes->subtitle));
+            // Meant to be plain text, but some podcast hosts put HTML in it.
+            $item->description = preg_match('#<[a-z/][^>]*>#i', $summary) ? $summary : self::plainToHtml($summary);
+        }
+        if ($item->author === '') {
+            $item->author = self::firstText(array($itunes->author, $show ? $show->author : null));
+        }
+        if (!count($item->images)) {
+            foreach (array($itunes->image, $show ? $show->image : null) as $node) {
+                if ($node) {
+                    $attributes = $node->attributes();
+                    $url = SimpleRssFeedReaderText::safeUrl(trim((string) $attributes['href']), $base);
+                    if ($url !== '') {
+                        $item->images = array($url);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    protected static function firstText($nodes)
+    {
+        foreach ($nodes as $node) {
+            if ($node && self::text($node) !== '') {
+                return self::text($node);
+            }
+        }
+        return '';
+    }
+
+    protected static function plainToHtml($text)
+    {
+        return nl2br(htmlspecialchars($text, ENT_QUOTES, 'UTF-8'));
     }
 
     /**
