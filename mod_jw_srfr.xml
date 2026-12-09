@@ -69,7 +69,7 @@
         <param name="feedsBlockPostLinkTitle" type="text" default="" label="MOD_JW_SRFR_CUSTOM_LINK_TITLE" description="" />
         <param name="" type="header" default="MOD_JW_SRFR_FEED_CACHING_OPTIONS" label="" description="" />
         <param name="srfrCacheTime" type="text" default="30" size="4" label="MOD_JW_SRFR_CACHE_TIME_IN_MINUTES_FOR_FEED_CONTENT_AND_REMOTE_IMAGES" description="MOD_JW_SRFR_THE_TIME_BEFORE_THE_ACTUAL_REMOTE_CONTENT_BOTH_TEXT_AND_IMAGES_IS_RECACHED_THIS_CACHE_OPTION_IS_ALWAYS_ON" />
-        <param name="srfrThumbCacheTime" type="text" default="30" size="4" label="MOD_JW_SRFR_THUMB_CACHE_TIME_IN_DAYS" description="MOD_JW_SRFR_THUMB_CACHE_TIME_IN_DAYS_DESC" />
+        <param name="srfrThumbCacheTime" type="text" default="1" size="4" label="MOD_JW_SRFR_THUMB_CACHE_TIME_IN_DAYS" description="MOD_JW_SRFR_THUMB_CACHE_TIME_IN_DAYS_DESC" />
         <param name="srfrCacheTools" type="srfrcache" default="" label="MOD_JW_SRFR_CACHE_TOOLS" description="MOD_JW_SRFR_CACHE_TOOLS_DESC" />
     </params>
     <params group="advanced">

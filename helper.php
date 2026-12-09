@@ -60,7 +60,7 @@ class SimpleRssFeedReaderHelper
     public $feedCacheTime = 30;
 
     /** Unused thumbnails are deleted after this many days */
-    public $thumbCacheTime = 30;
+    public $thumbCacheTime = 1;
 
     /** Maximum new images processed on a single page view */
     public $thumbBudget = 4;
@@ -122,7 +122,7 @@ class SimpleRssFeedReaderHelper
         $this->imageWidth       = max(1, (int) self::param($params, 'feedItemImageResizeWidth', 200));
         $this->imageWidthMobile = max(0, (int) self::param($params, 'feedItemImageResizeWidthMobile', 0));
         $this->feedCacheTime    = max(1, (int) self::param($params, 'srfrCacheTime', 30));
-        $this->thumbCacheTime   = max(1, (int) self::param($params, 'srfrThumbCacheTime', 30));
+        $this->thumbCacheTime   = max(1, (int) self::param($params, 'srfrThumbCacheTime', 1));
         $this->categoryLimit    = max(0, (int) self::param($params, 'feedItemCategoriesLimit', 5));
     }
 
