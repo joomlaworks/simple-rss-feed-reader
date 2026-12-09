@@ -53,10 +53,12 @@ if (!class_exists('SimpleRssFeedReaderCompat')) {
         {
             if (self::isJ('1.6')) {
                 $app = JFactory::getApplication();
-                if ($app && isset($app->input)) {
-                    return $app->input->get($name, $default, $filter);
+                if (!$app) {
+                    return $default;
                 }
-                return $default;
+                // Joomla 4+: the input is protected (getInput()); Joomla 1.6-3.x: public $input
+                $input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
+                return $input ? $input->get($name, $default, $filter) : $default;
             }
             return JRequest::getVar($name, $default, 'default', $filter);
         }
