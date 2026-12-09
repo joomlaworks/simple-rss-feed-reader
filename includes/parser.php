@@ -45,6 +45,14 @@ class SimpleRssFeedReaderParser
         }
         $options = LIBXML_NOCDATA | (defined('LIBXML_NONET') ? LIBXML_NONET : 0);
         $doc = simplexml_load_string($xml, 'SimpleXMLElement', $options);
+        if ($doc === false) {
+            // Feeds whose root tag repeats a namespace declaration (e.g. two WordPress plugins both
+            // hooking rss2_ns) are not well-formed; drop the repeats and try once more.
+            $repaired = self::dedupeRootAttributes($xml);
+            if ($repaired !== $xml) {
+                $doc = simplexml_load_string($repaired, 'SimpleXMLElement', $options);
+            }
+        }
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
         if ($entityLoader !== null) {
@@ -83,6 +91,38 @@ class SimpleRssFeedReaderParser
             return '';
         }
         return substr($xml, $start);
+    }
+
+    /**
+     * Removes repeated attributes (xmlns, xmlns:prefix or any other) from the document's root start tag,
+     * keeping the first of each. Returns the input untouched when the root tag cannot be found.
+     */
+    protected static function dedupeRootAttributes($xml)
+    {
+        // Skip the prolog: XML declaration / processing instructions, comments and a doctype.
+        $offset = 0;
+        while (preg_match('/\G\s*(<\?.*?\?>|<!--.*?-->|<!DOCTYPE[^>\[]*(\[.*?\])?[^>]*>)/s', $xml, $m, 0, $offset)) {
+            $offset += strlen($m[0]);
+        }
+        $attribute = '\s+[^\s=\/>]+\s*=\s*(?:"[^"]*"|\'[^\']*\')';
+        if (!preg_match('/\G\s*<([A-Za-z_][\w.:-]*)((?:'.$attribute.')*)(\s*\/?>)/', $xml, $tag, PREG_OFFSET_CAPTURE, $offset)) {
+            return $xml;
+        }
+        preg_match_all('/'.$attribute.'/', $tag[2][0], $all);
+        $seen = array();
+        $kept = '';
+        foreach ($all[0] as $raw) {
+            $name = substr(ltrim($raw), 0, strcspn(ltrim($raw), " \t\r\n="));
+            if (isset($seen[$name])) {
+                continue;
+            }
+            $seen[$name] = true;
+            $kept .= $raw;
+        }
+        if ($kept === $tag[2][0]) {
+            return $xml;
+        }
+        return substr($xml, 0, $tag[2][1]).$kept.substr($xml, $tag[2][1] + strlen($tag[2][0]));
     }
 
     protected static function newFeed($title, $link, $subscribeUrl, $date)

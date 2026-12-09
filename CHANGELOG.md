@@ -15,6 +15,7 @@
 - Unused thumbnails are deleted automatically after a number of days (new setting), as are the thumbnail folders of modules that are no longer displayed (e.g. deleted ones)
 - RSS 1.0 (RDF) feeds supported; better Atom support (published date, entries without links)
 - Feeds with a byte order mark or a non-UTF-8 encoding (e.g. ISO-8859-7) are parsed correctly
+- Feeds whose root tag declares the same namespace (or any attribute) twice are now read instead of rejected as broken XML; this happens on WordPress sites where two plugins add the same namespace (e.g. `xmlns:media`)
 - Items with the same date from different feeds no longer replace each other; undated items are listed last
 - Security: all feed content is escaped or filtered before output (titles, links, descriptions, image URLs); only http(s) links are allowed. This also protects existing template overrides
 - Security: SSL certificate checks are no longer disabled for the whole page; a feed is retried without verification only if its certificate check fails
