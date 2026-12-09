@@ -25,18 +25,18 @@ $document = JFactory::getDocument();
 $template = SimpleRssFeedReaderCompat::input('template', '', 'cmd');
 
 // Module parameters (variables available to the sub-templates)
-$moduleclass_sfx         = SimpleRssFeedReaderText::e($params->get('moduleclass_sfx', ''));
-$mod_template            = preg_replace('/[^A-Za-z0-9_\-\.]/', '', $params->get('template', 'default'));
-$feedTitle               = $params->get('feedTitle', 1);
-$feedItemTitle           = $params->get('feedItemTitle', 1);
-$feedItemDate            = $params->get('feedItemDate', 1);
-$feedItemDescription     = $params->get('feedItemDescription', 1);
-$feedItemReadMore        = $params->get('feedItemReadMore', 1);
-$feedsBlockPreText       = $params->get('feedsBlockPreText');
-$feedsBlockPostText      = $params->get('feedsBlockPostText');
-$feedsBlockPostLink      = $params->get('feedsBlockPostLink');
-$feedsBlockPostLinkURL   = SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::safeUrl($params->get('feedsBlockPostLinkURL')));
-$feedsBlockPostLinkTitle = SimpleRssFeedReaderText::e($params->get('feedsBlockPostLinkTitle'));
+$moduleclass_sfx         = SimpleRssFeedReaderText::e(SimpleRssFeedReaderHelper::param($params, 'moduleclass_sfx', ''));
+$mod_template            = preg_replace('/[^A-Za-z0-9_\-\.]/', '', SimpleRssFeedReaderHelper::param($params, 'template', 'default'));
+$feedTitle               = SimpleRssFeedReaderHelper::param($params, 'feedTitle', 1);
+$feedItemTitle           = SimpleRssFeedReaderHelper::param($params, 'feedItemTitle', 1);
+$feedItemDate            = SimpleRssFeedReaderHelper::param($params, 'feedItemDate', 1);
+$feedItemDescription     = SimpleRssFeedReaderHelper::param($params, 'feedItemDescription', 1);
+$feedItemReadMore        = SimpleRssFeedReaderHelper::param($params, 'feedItemReadMore', 1);
+$feedsBlockPreText       = SimpleRssFeedReaderHelper::param($params, 'feedsBlockPreText');
+$feedsBlockPostText      = SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostText');
+$feedsBlockPostLink      = SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostLink');
+$feedsBlockPostLinkURL   = SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::safeUrl(SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostLinkURL')));
+$feedsBlockPostLinkTitle = SimpleRssFeedReaderText::e(SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostLinkTitle'));
 if ($feedsBlockPostLinkURL === '') {
     $feedsBlockPostLink = 0;
 }

@@ -108,18 +108,30 @@ class SimpleRssFeedReaderHelper
         }
 
         // Fallbacks match v4, so modules that never stored a value render as before
-        $this->feeds            = self::splitFeeds($params->get('srfrFeeds', ''));
-        $this->perFeedItems     = max(1, (int) $params->get('perFeedItems', 5));
-        $this->totalFeedItems   = max(1, (int) $params->get('totalFeedItems', 10));
-        $this->feedTimeout      = max(1, (int) $params->get('feedTimeout', 10));
-        $this->feedOrder        = (string) $params->get('feedOrder', 'date_desc');
-        $this->dateFormat       = SimpleRssFeedReaderText::translateDateFormat($params->get('feedItemDateFormat', '%b %e, %Y | %H:%M %P'));
-        $this->wordLimit        = max(0, (int) $params->get('feedItemDescriptionWordlimit', 40));
-        $this->imageHandling    = self::normalizeImageHandling($params->get('feedItemImageHandling', 2));
-        $this->imageWidth       = max(1, (int) $params->get('feedItemImageResizeWidth', 200));
-        $this->imageWidthMobile = max(0, (int) $params->get('feedItemImageResizeWidthMobile', 0));
-        $this->feedCacheTime    = max(1, (int) $params->get('srfrCacheTime', 30));
-        $this->thumbCacheTime   = max(1, (int) $params->get('srfrThumbCacheTime', 30));
+        $this->feeds            = self::splitFeeds(self::param($params, 'srfrFeeds', ''));
+        $this->perFeedItems     = max(1, (int) self::param($params, 'perFeedItems', 5));
+        $this->totalFeedItems   = max(1, (int) self::param($params, 'totalFeedItems', 10));
+        $this->feedTimeout      = max(1, (int) self::param($params, 'feedTimeout', 10));
+        $this->feedOrder        = (string) self::param($params, 'feedOrder', 'date_desc');
+        $this->dateFormat       = SimpleRssFeedReaderText::translateDateFormat(self::param($params, 'feedItemDateFormat', '%b %e, %Y | %H:%M %P'));
+        $this->wordLimit        = max(0, (int) self::param($params, 'feedItemDescriptionWordlimit', 40));
+        $this->imageHandling    = self::normalizeImageHandling(self::param($params, 'feedItemImageHandling', 2));
+        $this->imageWidth       = max(1, (int) self::param($params, 'feedItemImageResizeWidth', 200));
+        $this->imageWidthMobile = max(0, (int) self::param($params, 'feedItemImageResizeWidthMobile', 0));
+        $this->feedCacheTime    = max(1, (int) self::param($params, 'srfrCacheTime', 30));
+        $this->thumbCacheTime   = max(1, (int) self::param($params, 'srfrThumbCacheTime', 30));
+    }
+
+    /**
+     * Read a parameter. Joomla 1.5's INI parameters split values containing '|' into arrays: join them back.
+     */
+    public static function param($params, $key, $default = null)
+    {
+        $value = $params->get($key, $default);
+        if (is_array($value)) {
+            $value = implode('|', $value);
+        }
+        return $value;
     }
 
     /**
