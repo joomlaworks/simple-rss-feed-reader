@@ -26,6 +26,7 @@
 - Dates are now shown in the site/user timezone with translated month names (on sites where the server's timezone differs from Joomla's, displayed times will change)
 - Security: image addresses taken from feeds are never fetched from private, loopback or reserved networks (checked on every redirect); such images are shown with their original URL instead
 - Feed errors are never shown to visitors (they are logged, and shown to Super Users when debugging is on)
+- Dates are now marked up with the `<time>` element and a machine-readable `datetime` attribute (CSS: `.srfrFeedItemDate` is now a `<time>`, not a `<span>`); items without a date no longer print an empty date
 - Fixed: odd/even row classes were swapped
 - New option to add rel="noopener noreferrer" to links opening in a new window (off by default)
 - New logo

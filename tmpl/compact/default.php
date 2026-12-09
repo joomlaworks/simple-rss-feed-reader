@@ -63,8 +63,8 @@ if (version_compare(JVERSION, '1.6', 'ge')) {
                     <br />
                     <?php endif; ?>
 
-                    <?php if($feedItemDate): ?>
-                    <?php echo JText::_('MOD_JW_SRFR_CREATED_ON'); ?>: <b><?php echo $feed->itemDate; ?></b>
+                    <?php if($feedItemDate && $feed->itemDateRSS): ?>
+                    <?php echo JText::_('MOD_JW_SRFR_CREATED_ON'); ?>: <b><time datetime="<?php echo $feed->itemDateRSS; ?>"><?php echo $feed->itemDate; ?></time></b>
                     <br />
                     <?php endif; ?>
 
@@ -82,10 +82,10 @@ if (version_compare(JVERSION, '1.6', 'ge')) {
                 </span>
                 <?php endif; ?>
 
-                <?php if($feedTitle && $feedItemDate): ?> | <?php endif; ?>
+                <?php if($feedTitle && $feedItemDate && $feed->itemDateRSS): ?> | <?php endif; ?>
 
-                <?php if($feedItemDate): ?>
-                <span class="srfrFeedItemDate"><?php echo $feed->itemDate; ?></span>
+                <?php if($feedItemDate && $feed->itemDateRSS): ?>
+                <time class="srfrFeedItemDate" datetime="<?php echo $feed->itemDateRSS; ?>"><?php echo $feed->itemDate; ?></time>
                 <?php endif; ?>
             </div>
             <?php endif; ?>

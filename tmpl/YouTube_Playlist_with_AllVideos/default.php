@@ -36,8 +36,8 @@ defined('_JEXEC') or die('Restricted access');
             </span>
             <?php endif; ?>
 
-            <?php if($feedItemDate): ?>
-            <span class="srfrFeedItemDate"><?php echo $feed->itemDate; ?></span>
+            <?php if($feedItemDate && $feed->itemDateRSS): ?>
+            <time class="srfrFeedItemDate" datetime="<?php echo $feed->itemDateRSS; ?>"><?php echo $feed->itemDate; ?></time>
             <?php endif; ?>
 
             <?php if (!empty($feedItemCategories) && !empty($feed->itemCategories)): ?>
