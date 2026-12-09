@@ -562,10 +562,26 @@ class SimpleRssFeedReaderParser
     protected static function uniqueUrls($urls)
     {
         $out = array();
-        foreach ($urls as $url) {
+        foreach (self::youtubeMaxResolution($urls) as $url) {
             if ($url !== '' && !in_array($url, $out)) {
                 $out[] = $url;
             }
+        }
+        return $out;
+    }
+
+    /**
+     * YouTube thumbnails (hqdefault, mqdefault, sddefault, default) get the video's maxresdefault.jpg in front of
+     * them: the largest image, which YouTube has for most (HD) videos; the original stays as the fallback.
+     */
+    protected static function youtubeMaxResolution($urls)
+    {
+        $out = array();
+        foreach ($urls as $url) {
+            if (preg_match('#^(https?://i\d*\.ytimg\.com/vi/[A-Za-z0-9_-]+/)(?:hq|mq|sd)?default\.jpg(?:\?.*)?$#', $url, $m)) {
+                $out[] = $m[1].'maxresdefault.jpg';
+            }
+            $out[] = $url;
         }
         return $out;
     }

@@ -416,15 +416,33 @@ class SimpleRssFeedReaderHelper
         $local = array();
 
         $fallback = array();
+        $sources = array(); // entry => image used
         if ($this->imageHandling === 'webp') {
             $local = $this->localThumbnails($entries, $budget, $useMobile, $fallback);
+            // YouTube max resolution images that don't exist: use the feed's own thumbnail instead
+            $retry = array();
+            foreach ($entries as $i => $entry) {
+                $images = $entry['item']->images;
+                if (count($images) > 1 && self::isYoutubeMaxResolution($images[0]) && isset($fallback[$images[0]]) && $fallback[$images[0]] === 'none') {
+                    $copy = $entry;
+                    $copy['item'] = clone $entry['item'];
+                    $copy['item']->images = array_slice($images, 1);
+                    $retry[$i] = $copy;
+                    $sources[$i] = $images[1];
+                }
+            }
+            if ($retry) {
+                $local = $local + $this->localThumbnails($retry, $budget, $useMobile, $fallback);
+            }
         }
 
         foreach ($entries as $i => $entry) {
             if (!$entry['item']->images) {
                 continue;
             }
-            $src = $entry['item']->images[0];
+            $src = isset($sources[$i]) ? $sources[$i] : $entry['item']->images[0];
+            // wsrv.nl: if a YouTube max resolution image doesn't exist, let wsrv.nl use the feed's thumbnail
+            $default = count($entry['item']->images) > 1 && self::isYoutubeMaxResolution($src) ? $entry['item']->images[1] : '';
             $item = $output[$i];
 
             if ($this->imageHandling === 'html') {
@@ -453,9 +471,9 @@ class SimpleRssFeedReaderHelper
             }
 
             // wsrv mode, or local processing not possible (yet) for this image
-            $item->feedImageSrc = SimpleRssFeedReaderText::e($this->wsrvUrl($src, $this->imageWidth));
+            $item->feedImageSrc = SimpleRssFeedReaderText::e($this->wsrvUrl($src, $this->imageWidth, $default));
             if ($useMobile) {
-                $item->feedImageSrcset = SimpleRssFeedReaderText::e($this->wsrvUrl($src, $this->imageWidthMobile).' '.$this->imageWidthMobile.'w, '.$this->wsrvUrl($src, $this->imageWidth).' '.$this->imageWidth.'w');
+                $item->feedImageSrcset = SimpleRssFeedReaderText::e($this->wsrvUrl($src, $this->imageWidthMobile, $default).' '.$this->imageWidthMobile.'w, '.$this->wsrvUrl($src, $this->imageWidth, $default).' '.$this->imageWidth.'w');
                 $item->feedImageSizes  = $this->sizes($this->imageWidthMobile, $this->imageWidth);
             }
         }
@@ -466,9 +484,14 @@ class SimpleRssFeedReaderHelper
         return '(max-width: '.(int) $this->mobileBreakpoint.'px) '.(int) $mobile.'px, '.(int) $desktop.'px';
     }
 
-    protected function wsrvUrl($src, $width)
+    protected function wsrvUrl($src, $width, $default = '')
     {
-        return 'https://wsrv.nl/?url='.rawurlencode($src).'&w='.(int) $width.'&output=webp';
+        return 'https://wsrv.nl/?url='.rawurlencode($src).'&w='.(int) $width.'&output=webp'.($default !== '' ? '&default='.rawurlencode($default) : '');
+    }
+
+    protected static function isYoutubeMaxResolution($url)
+    {
+        return (bool) preg_match('#^https?://i\d*\.ytimg\.com/vi/[A-Za-z0-9_-]+/maxresdefault\.jpg$#', $url);
     }
 
     protected function thumbDir()
