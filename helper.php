@@ -231,6 +231,8 @@ class SimpleRssFeedReaderHelper
             $this->imageHttp = new SimpleRssFeedReaderHttp();
             $this->imageHttp->timeout = 5;
             $this->imageHttp->maxBytes = 15728640;
+            // image URLs come from feed content: never let them reach the server's own network
+            $this->imageHttp->blockPrivate = true;
         }
         if (!$this->image) {
             $this->image = new SimpleRssFeedReaderImage();
@@ -413,9 +415,9 @@ class SimpleRssFeedReaderHelper
         $useMobile = $this->imageWidthMobile > 0 && $this->imageWidthMobile < $this->imageWidth;
         $local = array();
 
-        $noImage = array();
+        $fallback = array();
         if ($this->imageHandling === 'webp') {
-            $local = $this->localThumbnails($entries, $budget, $useMobile, $noImage);
+            $local = $this->localThumbnails($entries, $budget, $useMobile, $fallback);
         }
 
         foreach ($entries as $i => $entry) {
@@ -429,8 +431,13 @@ class SimpleRssFeedReaderHelper
                 $item->feedImageSrc = SimpleRssFeedReaderText::e($src);
                 continue;
             }
-            if (isset($noImage[$src])) {
+            if (isset($fallback[$src]) && $fallback[$src] === 'none') {
                 continue; // the source is missing or not an image
+            }
+            if (isset($fallback[$src]) && $fallback[$src] === 'html') {
+                // on a private network: only visitors' browsers may be able to load it
+                $item->feedImageSrc = SimpleRssFeedReaderText::e($src);
+                continue;
             }
 
             if (isset($local[$src])) {
@@ -477,11 +484,12 @@ class SimpleRssFeedReaderHelper
     /**
      * Find or create local WebP thumbnails for the first image of each entry.
      *
-     * Sources that are missing (HTTP 4xx) or not images are added to $noImage.
+     * Sources that can't be thumbnailed get a fallback in $fallback: 'none' (missing or not an image) or 'html'
+     * (on a private/reserved address: the original URL is used). Others fall back to wsrv.nl.
      *
      * @return  array  src => array('desktop' => array(url, width, height), 'mobile' => ...)
      */
-    protected function localThumbnails($entries, $budget, $useMobile, &$noImage)
+    protected function localThumbnails($entries, $budget, $useMobile, &$fallback)
     {
         $dir = $this->thumbDir();
         $now = $this->time();
@@ -516,11 +524,12 @@ class SimpleRssFeedReaderHelper
                 $found[$src] = $thumbs;
                 continue;
             }
-            // Failure markers hold 'none' (no image) or 'wsrv' (remote fallback) and are valid for the feed refresh interval
+            // Failure markers hold 'none', 'html' or 'wsrv' (see above) and are valid for the feed refresh interval
             $failMarker = $dir.'/'.$hash.'.fail';
             if (is_file($failMarker) && @filemtime($failMarker) > $now - $this->feedCacheTime * 60) {
-                if (trim((string) @file_get_contents($failMarker)) === 'none') {
-                    $noImage[$src] = true;
+                $kind = trim((string) @file_get_contents($failMarker));
+                if ($kind === 'none' || $kind === 'html') {
+                    $fallback[$src] = $kind;
                 }
                 continue;
             }
@@ -560,11 +569,18 @@ class SimpleRssFeedReaderHelper
                     $found[$src] = $thumbs;
                     continue;
                 }
-                // Missing (4xx) or not an image: show none. Unreadable here, or a temporary failure: let wsrv.nl try.
-                $missingSource = ($result['ok'] && !$isImage) || ($result['status'] >= 400 && $result['status'] < 500);
-                @file_put_contents($dir.'/'.$hash.'.fail', $missingSource ? 'none' : 'wsrv');
-                if ($missingSource) {
-                    $noImage[$src] = true;
+                // Missing (4xx) or not an image: show none. Private address: original URL.
+                // Unreadable here, or a temporary failure: let wsrv.nl try.
+                if (($result['ok'] && !$isImage) || ($result['status'] >= 400 && $result['status'] < 500)) {
+                    $kind = 'none';
+                } elseif (!$result['ok'] && strpos($result['error'], 'Blocked address') === 0) {
+                    $kind = 'html';
+                } else {
+                    $kind = 'wsrv';
+                }
+                @file_put_contents($dir.'/'.$hash.'.fail', $kind);
+                if ($kind !== 'wsrv') {
+                    $fallback[$src] = $kind;
                 }
                 $this->report('Could not create a thumbnail for '.$src.($result['ok'] ? ($isImage ? '' : ' (not an image)') : ' ('.$result['error'].')'));
             }
