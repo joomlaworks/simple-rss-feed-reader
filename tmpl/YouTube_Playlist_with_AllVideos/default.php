@@ -21,7 +21,7 @@ defined('_JEXEC') or die('Restricted access');
         <?php foreach($output as $key=>$feed): ?>
         <li class="srfrRow<?php echo ($key % 2 == 0) ? ' srfrRowIsOdd' : ' srfrRowIsEven'; ?>">
             <?php if($feedItemTitle): ?>
-            <h3><a target="_blank" rel="noopener noreferrer" href="<?php echo $feed->itemLink; ?>"><?php echo $feed->itemTitle; ?></a></h3>
+            <h3><a target="_blank"<?php echo $feedLinkRel; ?> href="<?php echo $feed->itemLink; ?>"><?php echo $feed->itemTitle; ?></a></h3>
             <?php endif; ?>
 
             <?php if(!empty($feed->itemLink)): ?>
@@ -32,7 +32,7 @@ defined('_JEXEC') or die('Restricted access');
 
             <?php if($feedTitle): ?>
             <span class="srfrFeedSource">
-                <a target="_blank" rel="noopener noreferrer" href="<?php echo $feed->siteURL; ?>"><?php echo $feed->feedTitle; ?></a>
+                <a target="_blank"<?php echo $feedLinkRel; ?> href="<?php echo $feed->siteURL; ?>"><?php echo $feed->feedTitle; ?></a>
             </span>
             <?php endif; ?>
 
@@ -47,7 +47,7 @@ defined('_JEXEC') or die('Restricted access');
             <?php if($feedItemDescription || $feed->feedImageSrc): ?>
             <p>
                 <?php if($feed->feedImageSrc): ?>
-                <a target="_blank" rel="noopener noreferrer" href="<?php echo $feed->itemLink; ?>">
+                <a target="_blank"<?php echo $feedLinkRel; ?> href="<?php echo $feed->itemLink; ?>">
                     <img class="srfrImage" src="<?php echo $feed->feedImageSrc; ?>"<?php if ($feed->feedImageSrcset): ?> srcset="<?php echo $feed->feedImageSrcset; ?>" sizes="<?php echo $feed->feedImageSizes; ?>"<?php endif; ?><?php if ($feed->feedImageWidth): ?> width="<?php echo $feed->feedImageWidth; ?>" height="<?php echo $feed->feedImageHeight; ?>"<?php endif; ?> alt="<?php echo $feed->itemTitle; ?>" loading="lazy" decoding="async" />
                 </a>
                 <?php endif; ?>
@@ -60,7 +60,7 @@ defined('_JEXEC') or die('Restricted access');
 
             <?php if($feedItemReadMore): ?>
             <span class="srfrReadMore">
-                <a target="_blank" rel="noopener noreferrer" href="<?php echo $feed->itemLink; ?>"><?php echo JText::_('MOD_JW_SRFR_READ_MORE'); ?></a>
+                <a target="_blank"<?php echo $feedLinkRel; ?> href="<?php echo $feed->itemLink; ?>"><?php echo JText::_('MOD_JW_SRFR_READ_MORE'); ?></a>
             </span>
             <?php endif; ?>
 

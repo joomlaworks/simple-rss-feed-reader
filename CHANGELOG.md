@@ -24,11 +24,11 @@
 - Security: image addresses taken from feeds are never fetched from private, loopback or reserved networks (checked on every redirect); such images are shown with their original URL instead
 - Feed errors are never shown to visitors (they are logged, and shown to Super Users when debugging is on)
 - Fixed: odd/even row classes were swapped
-- Links opening in a new window get rel="noopener noreferrer"
+- New option to add rel="noopener noreferrer" to links opening in a new window (off by default)
 - New logo
 - Removed: redir.php, the `DS` constant
 
-Notes for template overrides: all display variables (`$output`, `$feedTitle`, `$feedItemTitle`, `$feedItemDate`, `$feedItemDescription`, `$feedItemReadMore`, `$feedsBlock*`, `$moduleclass_sfx`, `$document`) and item properties from v4 are still available. Item values are now already escaped for HTML, so overrides no longer need `htmlspecialchars_decode()` on descriptions (it's harmless, but no longer useful). New item properties: `feedImageSrcset`, `feedImageSizes`, `feedImageWidth`, `feedImageHeight`, `itemTimestamp`, `itemAuthor`, `itemCategories` (array of escaped names); new layout variable `$feedItemCategories`.
+Notes for template overrides: all display variables (`$output`, `$feedTitle`, `$feedItemTitle`, `$feedItemDate`, `$feedItemDescription`, `$feedItemReadMore`, `$feedsBlock*`, `$moduleclass_sfx`, `$document`) and item properties from v4 are still available. Item values are now already escaped for HTML, so overrides no longer need `htmlspecialchars_decode()` on descriptions (it's harmless, but no longer useful). New item properties: `feedImageSrcset`, `feedImageSizes`, `feedImageWidth`, `feedImageHeight`, `itemTimestamp`, `itemAuthor`, `itemCategories` (array of escaped names); new layout variables `$feedItemCategories` and `$feedLinkRel` (an empty string, or ` rel="noopener noreferrer"` when the option is on).
 
 ### v4.0 - released June 4th, 2024
 - Allow parsing WEBP image files

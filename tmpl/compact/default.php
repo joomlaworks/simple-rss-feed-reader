@@ -35,7 +35,7 @@ if (version_compare(JVERSION, '1.6', 'ge')) {
     <ul class="srfrList">
         <?php foreach($output as $key=>$feed): ?>
         <li class="srfrRow<?php echo ($key % 2 == 0) ? ' srfrRowIsOdd' : ' srfrRowIsEven'; ?>">
-            <a target="_blank" rel="noopener noreferrer" href="<?php echo $feed->itemLink; ?>">
+            <a target="_blank"<?php echo $feedLinkRel; ?> href="<?php echo $feed->itemLink; ?>">
                 <?php if($feedItemTitle): ?>
                 <?php echo $feed->itemTitle; ?>
                 <?php endif; ?>
@@ -78,7 +78,7 @@ if (version_compare(JVERSION, '1.6', 'ge')) {
             <div class="srfrFeedDetails">
                 <?php if($feedTitle): ?>
                 <span class="srfrFeedSource">
-                    <a target="_blank" rel="noopener noreferrer" href="<?php echo $feed->siteURL; ?>"><?php echo $feed->feedTitle; ?></a>
+                    <a target="_blank"<?php echo $feedLinkRel; ?> href="<?php echo $feed->siteURL; ?>"><?php echo $feed->feedTitle; ?></a>
                 </span>
                 <?php endif; ?>
 

@@ -33,6 +33,7 @@ $feedItemDate            = SimpleRssFeedReaderHelper::param($params, 'feedItemDa
 $feedItemDescription     = SimpleRssFeedReaderHelper::param($params, 'feedItemDescription', 1);
 $feedItemReadMore        = SimpleRssFeedReaderHelper::param($params, 'feedItemReadMore', 1);
 $feedItemCategories      = SimpleRssFeedReaderHelper::param($params, 'feedItemCategories', 0);
+$feedLinkRel             = SimpleRssFeedReaderHelper::param($params, 'feedLinkRel', 0) ? ' rel="noopener noreferrer"' : '';
 $feedsBlockPreText       = SimpleRssFeedReaderHelper::param($params, 'feedsBlockPreText');
 $feedsBlockPostText      = SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostText');
 $feedsBlockPostLink      = SimpleRssFeedReaderHelper::param($params, 'feedsBlockPostLink');
