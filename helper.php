@@ -1,337 +1,591 @@
 <?php
 /**
- * @version    4.0
+ * @version    5.0
  * @package    Simple RSS Feed Reader (module)
  * @author     JoomlaWorks - https://www.joomlaworks.net
- * @copyright  Copyright (c) 2006 - 2024 JoomlaWorks Ltd. All rights reserved.
+ * @copyright  Copyright (c) 2006 - 2026 JoomlaWorks Ltd. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
 // no direct access
 defined('_JEXEC') or die('Restricted access');
 
+require_once dirname(__FILE__).'/includes/compat.php';
+require_once dirname(__FILE__).'/includes/text.php';
+require_once dirname(__FILE__).'/includes/parser.php';
+require_once dirname(__FILE__).'/includes/http.php';
+require_once dirname(__FILE__).'/includes/image.php';
+
 class SimpleRssFeedReaderHelper
 {
-    public function getFeeds($feedsArray, $totalFeedItems, $perFeedItems, $feedTimeout, $dateFormat, $wordLimit, $cacheLocation, $cacheTime, $imageHandling, $riWidth, $feedOrder)
+    // ----- Configuration (set from the module parameters in the constructor) -----
+
+    /** Module instance ID: keys the feed cache group and the thumbnail folder */
+    public $moduleId = 0;
+
+    /** Feed URLs */
+    public $feeds = array();
+
+    /** Maximum items taken from each feed */
+    public $perFeedItems = 5;
+
+    /** Maximum items displayed from all feeds */
+    public $totalFeedItems = 10;
+
+    /** Time limit for fetching feeds, in seconds */
+    public $feedTimeout = 10;
+
+    /** date_desc, date_asc, none (feed order, as given) or random */
+    public $feedOrder = 'date_desc';
+
+    /** date() format for item dates */
+    public $dateFormat = 'M j, Y | H:i';
+
+    /** Word limit for descriptions (0 = keep filtered HTML) */
+    public $wordLimit = 40;
+
+    /** none, html, webp or wsrv */
+    public $imageHandling = 'webp';
+
+    /** Desktop thumbnail width (px) */
+    public $imageWidth = 200;
+
+    /** Mobile thumbnail width (px), 0 = off */
+    public $imageWidthMobile = 0;
+
+    /** Feed refresh interval, in minutes */
+    public $feedCacheTime = 30;
+
+    /** Unused thumbnails are deleted after this many days */
+    public $thumbCacheTime = 30;
+
+    /** Maximum new images processed on a single page view */
+    public $thumbBudget = 4;
+
+    /** Viewport width (px) up to which the mobile thumbnail is used */
+    public $mobileBreakpoint = 767;
+
+    // ----- Collaborators and environment (created on first use; replaceable in tests) -----
+
+    /** @var SimpleRssFeedReaderHttp  for feeds */
+    public $http;
+
+    /** @var SimpleRssFeedReaderHttp  for images */
+    public $imageHttp;
+
+    /** @var SimpleRssFeedReaderCacheAdapter */
+    public $cache;
+
+    /** @var SimpleRssFeedReaderImage */
+    public $image;
+
+    /** Filesystem root of the site */
+    public $siteRoot = '';
+
+    /** URL path of the site root (no trailing slash) */
+    public $siteUrl = '';
+
+    /** Current time (null = time()) */
+    public $now = null;
+
+    /** Thumbnails created during the current run */
+    protected $thumbsCreated = 0;
+
+    /**
+     * @param   object  $params  Module parameters (JRegistry/JParameter)
+     * @param   object  $module  The module record (for its ID)
+     */
+    public function __construct($params = null, $module = null)
     {
+        $this->siteRoot = JPATH_SITE;
+        $this->siteUrl  = rtrim(JUri::root(true), '/');
 
-        /*
-            Legend for '$imageHandling':
-            0 - no images
-            1 - fetch first image only and hide others
-            2 - fetch and resize first image only and hide others
-        */
-
-        // Check if the cache folder exists
-        $cacheFolderPath = JPATH_SITE.'/'.$cacheLocation;
-        if (file_exists($cacheFolderPath) && is_dir($cacheFolderPath)) {
-            // all OK
-        } else {
-            mkdir($cacheFolderPath);
+        if (is_object($module) && isset($module->id)) {
+            $this->moduleId = (int) $module->id;
+        }
+        if (!is_object($params)) {
+            return;
         }
 
-        $feeds = self::multiRequest($feedsArray, $cacheTime);
-        $parsedFeeds = self::parseFeeds($feeds);
-        $feedItemsArray = [];
+        // Fallbacks match v4, so modules that never stored a value render as before
+        $this->feeds            = self::splitFeeds($params->get('srfrFeeds', ''));
+        $this->perFeedItems     = max(1, (int) $params->get('perFeedItems', 5));
+        $this->totalFeedItems   = max(1, (int) $params->get('totalFeedItems', 10));
+        $this->feedTimeout      = max(1, (int) $params->get('feedTimeout', 10));
+        $this->feedOrder        = (string) $params->get('feedOrder', 'date_desc');
+        $this->dateFormat       = SimpleRssFeedReaderText::translateDateFormat($params->get('feedItemDateFormat', '%b %e, %Y | %H:%M %P'));
+        $this->wordLimit        = max(0, (int) $params->get('feedItemDescriptionWordlimit', 40));
+        $this->imageHandling    = self::normalizeImageHandling($params->get('feedItemImageHandling', 2));
+        $this->imageWidth       = max(1, (int) $params->get('feedItemImageResizeWidth', 200));
+        $this->imageWidthMobile = max(0, (int) $params->get('feedItemImageResizeWidthMobile', 0));
+        $this->feedCacheTime    = max(1, (int) $params->get('srfrCacheTime', 30));
+        $this->thumbCacheTime   = max(1, (int) $params->get('srfrThumbCacheTime', 30));
+    }
 
-        if (is_array($parsedFeeds) && count($parsedFeeds)) {
-            foreach ($parsedFeeds as $feed) {
-                $feedElements = [];
-                foreach ($feed->feedItems as $key => $item) {
-                    if ($key < $perFeedItems) {
-                        // Create an object to store feed elements
-                        $feedElements[$key] = new stdClass();
+    /**
+     * Map stored image-handling values (legacy numbers or names) to a name.
+     */
+    public static function normalizeImageHandling($value)
+    {
+        $value = strtolower(trim((string) $value));
+        $legacy = array('0' => 'none', '1' => 'html', '2' => 'wsrv');
+        if (isset($legacy[$value])) {
+            return $legacy[$value];
+        }
+        return in_array($value, array('none', 'html', 'webp', 'wsrv')) ? $value : 'wsrv';
+    }
 
-                        $feedElements[$key]->itemTitle          = $item->title;
-                        $feedElements[$key]->itemLink           = trim($item->link);
-                        $feedElements[$key]->itemDate           = strftime($dateFormat, strtotime($item->pubDate));
-                        $feedElements[$key]->itemDateRSS        = $item->pubDate;
-                        $feedElements[$key]->itemDescription    = $item->description;
-                        $feedElements[$key]->feedImageSrc       = '';
+    protected static function splitFeeds($text)
+    {
+        $feeds = array();
+        foreach (preg_split('/[\r\n]+/', (string) $text) as $line) {
+            $line = trim($line);
+            if ($line !== '') {
+                $feeds[] = $line;
+            }
+        }
+        return $feeds;
+    }
 
-                        $feedElements[$key]->feedTitle          = self::wordLimiter($feed->feedTitle, 10);
-                        $feedElements[$key]->feedURL            = $feed->feedSubscribeUrl;
-                        $feedElements[$key]->siteURL            = $feed->feedLink;
+    // ----- Public API -----
 
-                        // Give each feed an index based on date
-                        $itemDateIndex = strftime('%Y%m%d%H%M%S', strtotime($item->pubDate)).'_'.$key;
+    /**
+     * Items to render. All string values are HTML-safe.
+     *
+     * @return  array  of stdClass
+     */
+    public function getFeeds()
+    {
+        return $this->build(false, $this->thumbBudget);
+    }
 
-                        // Pass all feed objects to an array
-                        if ($feedOrder == 'none') {
-                            $feedItemsArray[] = $feedElements[$key];
-                        } else {
-                            $feedItemsArray[$itemDateIndex] = $feedElements[$key];
-                        }
-                    }
+    /**
+     * Fetch every feed now and create every thumbnail, without the per-view limit.
+     *
+     * @return  array  array('items' => int, 'thumbnails' => int)
+     */
+    public function warmUp()
+    {
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
+        $this->thumbsCreated = 0;
+        $items = $this->build(true, PHP_INT_MAX);
+        return array('items' => count($items), 'thumbnails' => $this->thumbsCreated);
+    }
+
+    /**
+     * Remove this module's cached feeds and thumbnails.
+     */
+    public function purge()
+    {
+        $this->setup();
+        $this->cache->clean();
+        // the module's own output cache (Joomla module caching)
+        $outputGroup = SimpleRssFeedReaderCompat::isJ('1.6') ? 'com_modules' : 'mod_jw_srfr';
+        $outputCache = SimpleRssFeedReaderCompat::cache($outputGroup, 1);
+        $outputCache->clean();
+        self::removeDir($this->thumbDir());
+        return !is_dir($this->thumbDir());
+    }
+
+    /**
+     * Number and total size of this module's thumbnails.
+     */
+    public function thumbnailStats()
+    {
+        $stats = array('files' => 0, 'bytes' => 0);
+        $files = glob($this->thumbDir().'/*.webp');
+        foreach ($files ? $files : array() as $file) {
+            $stats['files']++;
+            $stats['bytes'] += (int) @filesize($file);
+        }
+        return $stats;
+    }
+
+    // ----- Internals -----
+
+    protected function setup()
+    {
+        if (!$this->http) {
+            $this->http = new SimpleRssFeedReaderHttp();
+            $this->http->timeout = $this->feedTimeout;
+        }
+        if (!$this->imageHttp) {
+            $this->imageHttp = new SimpleRssFeedReaderHttp();
+            $this->imageHttp->timeout = 5;
+            $this->imageHttp->maxBytes = 15728640;
+        }
+        if (!$this->image) {
+            $this->image = new SimpleRssFeedReaderImage();
+        }
+        if (!$this->cache) {
+            // Joomla expires entries long after our own refresh time, so a stale copy can stand in when a feed is down
+            $this->cache = SimpleRssFeedReaderCompat::cache('mod_jw_srfr_'.$this->moduleId, max(7 * 1440, 2 * $this->feedCacheTime));
+        }
+    }
+
+    protected function time()
+    {
+        return $this->now !== null ? (int) $this->now : time();
+    }
+
+    protected function build($force, $thumbBudget)
+    {
+        $this->setup();
+        $feeds = $this->loadFeeds($force);
+
+        // Flatten, with a sequence number that keeps feed order and makes sorting stable
+        $entries = array();
+        foreach ($feeds as $feedIndex => $feed) {
+            foreach (array_slice($feed->items, 0, $this->perFeedItems) as $itemIndex => $item) {
+                $entries[] = array('feed' => $feed, 'item' => $item, 'seq' => $feedIndex * 10000 + $itemIndex);
+            }
+        }
+
+        switch ($this->feedOrder) {
+            case 'date_desc':
+                usort($entries, array($this, 'compareDesc'));
+                break;
+            case 'date_asc':
+                usort($entries, array($this, 'compareAsc'));
+                break;
+            case 'random':
+                shuffle($entries);
+                break;
+            default: // 'none': as the feeds give them
+                usort($entries, array($this, 'compareSeq'));
+        }
+        $entries = array_slice($entries, 0, $this->totalFeedItems);
+
+        $output = array();
+        foreach ($entries as $entry) {
+            $output[] = $this->makeItem($entry['feed'], $entry['item']);
+        }
+
+        if ($this->imageHandling !== 'none') {
+            $this->attachImages($output, $entries, $thumbBudget);
+        }
+        return $output;
+    }
+
+    public function compareSeq($a, $b)
+    {
+        return $a['seq'] - $b['seq'];
+    }
+
+    public function compareDesc($a, $b)
+    {
+        return $this->compareDates($a, $b, -1);
+    }
+
+    public function compareAsc($a, $b)
+    {
+        return $this->compareDates($a, $b, 1);
+    }
+
+    /** Dated items first (by date), undated after; ties keep feed order */
+    protected function compareDates($a, $b, $direction)
+    {
+        $ta = $a['item']->timestamp;
+        $tb = $b['item']->timestamp;
+        if ($ta !== $tb) {
+            if (!$ta) {
+                return 1;
+            }
+            if (!$tb) {
+                return -1;
+            }
+            return $ta < $tb ? -$direction : $direction;
+        }
+        return $a['seq'] - $b['seq'];
+    }
+
+    /**
+     * Parsed feeds, keyed by their position in the feed list. Uses the cache, refetches stale feeds in parallel.
+     */
+    protected function loadFeeds($force)
+    {
+        $now = $this->time();
+        $fresh = $this->feedCacheTime * 60;
+        $retry = min($this->feedCacheTime, 5) * 60;
+
+        $parsed = array();
+        $entries = array();
+        $toFetch = array();
+        foreach ($this->feeds as $index => $url) {
+            $entry = $this->cache->get(md5($url));
+            if (!is_array($entry) || !isset($entry['body'], $entry['fetched'], $entry['checked'])) {
+                $entry = null;
+            }
+            $entries[$index] = $entry;
+            if ($entry && !$force && ($now - $entry['fetched'] < $fresh || $now - $entry['checked'] < $retry)) {
+                $feed = SimpleRssFeedReaderParser::parse($entry['body'], $url);
+                if ($feed) {
+                    $parsed[$index] = $feed;
+                    continue;
                 }
             }
+            $toFetch[$index] = $url;
+        }
 
-            // Sort
-            if ($feedOrder == 'date_desc') {
-                krsort($feedItemsArray);
-            }
-            if ($feedOrder == 'date_asc') {
-                ksort($feedItemsArray);
-            }
-            if ($feedOrder == 'random') {
-                shuffle($feedItemsArray);
-            }
-
-            // Limit output
-            $outputArray = [];
-            $counter = 0;
-            foreach ($feedItemsArray as $feedItem) {
-                if ($counter >= $totalFeedItems) {
+        if ($toFetch) {
+            foreach ($this->http->fetchMany($toFetch) as $index => $result) {
+                $url = $toFetch[$index];
+                $feed = $result['ok'] ? SimpleRssFeedReaderParser::parse($result['body'], $url) : false;
+                if ($feed) {
+                    $this->cache->store(array('fetched' => $now, 'checked' => $now, 'body' => $result['body']), md5($url));
+                    $parsed[$index] = $feed;
                     continue;
                 }
 
-                // Clean up the feed title
-                $feedItem->itemTitle = trim(htmlentities($feedItem->itemTitle, ENT_QUOTES, 'utf-8'));
-
-                // Determine if an image reference exists in the feed description
-                if ($imageHandling == 1 || $imageHandling == 2) {
-                    $feedImage = self::getFirstImage($feedItem->itemDescription);
-
-                    // If it does, copy, resize and store it locally
-                    if (isset($feedImage) && $feedImage['ext']) {
-
-                        // first remove the img tag from the description
-                        $feedItem->itemDescription = str_replace($feedImage['tag'], '', trim($feedItem->itemDescription));
-
-                        // then resize and/or assign to variable
-                        if ($imageHandling == 2) {
-                            $feedItem->feedImageSrc = 'https://images.weserv.nl/?url='.$feedImage['src'].'&w='.$riWidth;
-                        } else {
-                            $feedItem->feedImageSrc = $feedImage['src'];
-                        }
-                    } else {
-                        $feedItem->feedImageSrc = '';
+                $this->report('Could not load the feed '.$url.' ('.($result['ok'] ? 'not a valid RSS/Atom feed' : $result['error']).')');
+                $entry = $entries[$index];
+                if ($entry) {
+                    // keep serving the last good copy; try again after the retry interval
+                    $entry['checked'] = $now;
+                    $this->cache->store($entry, md5($url));
+                    $feed = SimpleRssFeedReaderParser::parse($entry['body'], $url);
+                    if ($feed) {
+                        $parsed[$index] = $feed;
                     }
                 }
-
-                // Strip out images from the description
-                $feedItem->itemDescription = preg_replace("#<img.+?>#s", "", $feedItem->itemDescription);
-
-                // Word limit
-                if ($wordLimit) {
-                    $feedItem->itemDescription = self::wordLimiter($feedItem->itemDescription, $wordLimit);
-                }
-
-                $outputArray[] = $feedItem;
-                $counter++;
-            }
-
-            return $outputArray;
-        }
-    }
-
-    // Get array of feeds
-    public function multiRequest($data, $cacheTime)
-    {
-        ini_set('max_execution_time', 120); // Set max_execution_time to 120
-        $result = [];
-        foreach ($data as $id => $url) {
-            $url = trim($url);
-            if ($url) {
-                $feed = self::getFile($url, $cacheTime, $subFolderName = 'feeds');
-                $result[$id] = JFile::read($feed);
             }
         }
-        return $result;
+
+        ksort($parsed);
+        return $parsed;
     }
 
-    // Parse array of feeds
-    public function parseFeeds($feeds)
+    protected function makeItem($feed, $item)
     {
-        $feedContents = [];
-        foreach ($feeds as $key => $feed) {
-            libxml_use_internal_errors(true);
-            $xml = simplexml_load_string($feed);
+        $out = new stdClass();
+        $out->itemTitle       = SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::titleText($item->title));
+        $out->itemLink        = SimpleRssFeedReaderText::e($item->link);
+        $out->itemTimestamp   = (int) $item->timestamp;
+        $out->itemDate        = $item->timestamp ? SimpleRssFeedReaderText::e(SimpleRssFeedReaderCompat::formatDate($item->timestamp, $this->dateFormat)) : '';
+        $out->itemDateRSS     = $item->timestamp ? gmdate('c', $item->timestamp) : '';
+        $out->itemAuthor      = SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::plainText($item->author));
+        if ($this->wordLimit > 0) {
+            $out->itemDescription = SimpleRssFeedReaderText::limitWords(SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::plainText($item->description)), $this->wordLimit);
+        } else {
+            $out->itemDescription = SimpleRssFeedReaderText::sanitizeHtml($item->description);
+        }
+        $out->feedTitle       = SimpleRssFeedReaderText::limitWords(SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::titleText($feed->title)), 10);
+        $out->feedURL         = SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::safeUrl($feed->subscribeUrl));
+        $out->siteURL         = SimpleRssFeedReaderText::e($feed->link);
+        $out->feedImageSrc    = '';
+        $out->feedImageSrcset = '';
+        $out->feedImageSizes  = '';
+        $out->feedImageWidth  = 0;
+        $out->feedImageHeight = 0;
+        return $out;
+    }
 
-            // If the feed didn't parse, display a warning and skip it
-            if ($xml === false) {
-                $msg = "Failed loading XML...\n";
-                foreach (libxml_get_errors() as $error) {
-                    $msg .= "\n" . $error->message;
-                }
-                JFactory::getApplication()->enqueueMessage($msg);
-                libxml_clear_errors();
+    // ----- Images -----
+
+    protected function attachImages(&$output, $entries, $budget)
+    {
+        $useMobile = $this->imageWidthMobile > 0 && $this->imageWidthMobile < $this->imageWidth;
+        $local = array();
+
+        if ($this->imageHandling === 'webp') {
+            $local = $this->localThumbnails($entries, $budget, $useMobile);
+        }
+
+        foreach ($entries as $i => $entry) {
+            if (!$entry['item']->images) {
+                continue;
+            }
+            $src = $entry['item']->images[0];
+            $item = $output[$i];
+
+            if ($this->imageHandling === 'html') {
+                $item->feedImageSrc = SimpleRssFeedReaderText::e($src);
                 continue;
             }
 
-            $feedContents[$key] = new stdClass();
-
-            if (is_object($xml) && $items = $xml->xpath("/rss/channel/item")) {
-                $feedContents[$key]->feedSubscribeUrl = $feed;
-                $feedContents[$key]->feedTitle = $xml->channel->title;
-                $feedContents[$key]->feedLink = $xml->channel->link;
-                $feedContents[$key]->feedPubDate = $xml->channel->pubDate;
-                $feedContents[$key]->feedDescription = $xml->channel->description;
-                foreach ($items as $item) {
-                    $feedContents[$key]->feedItems[] = $item;
+            if (isset($local[$src])) {
+                $thumbs = $local[$src];
+                $item->feedImageSrc    = SimpleRssFeedReaderText::e($thumbs['desktop']['url']);
+                $item->feedImageWidth  = $thumbs['desktop']['width'];
+                $item->feedImageHeight = $thumbs['desktop']['height'];
+                if ($useMobile && isset($thumbs['mobile'])) {
+                    $item->feedImageSrcset = SimpleRssFeedReaderText::e($thumbs['mobile']['url'].' '.$thumbs['mobile']['width'].'w, '.$thumbs['desktop']['url'].' '.$thumbs['desktop']['width'].'w');
+                    $item->feedImageSizes  = $this->sizes($thumbs['mobile']['width'], $thumbs['desktop']['width']);
                 }
-            } elseif (is_object($xml) && $items = $xml->xpath("/*[local-name()='feed' and namespace-uri()='http://www.w3.org/2005/Atom'] /*[local-name()='entry' and namespace-uri()='http://www.w3.org/2005/Atom']")) {
-                $feedContents[$key]->feedSubscribeUrl = $feed;
-                $feedContents[$key]->feedTitle = (string)$xml->title;
-                $feedContents[$key]->feedLink = (string)$xml->link->attributes()->href;
-                $feedContents[$key]->feedPubDate = (string)$xml->updated;
-                $feedContents[$key]->feedDescription = (string)$xml->subtitle;
-                foreach ($items as $item) {
-                    $tmp = new stdClass();
-                    $tmp->title = (string)$item->title;
-                    if ($item->link->count() > 1) {
-                        foreach ($item->link as $link) {
-                            if ((string)$link->attributes()->rel == 'alternate') {
-                                $tmp->link = (string)$link->attributes()->href;
-                            }
+                continue;
+            }
+
+            // wsrv mode, or local processing not possible (yet) for this image
+            $item->feedImageSrc = SimpleRssFeedReaderText::e($this->wsrvUrl($src, $this->imageWidth));
+            if ($useMobile) {
+                $item->feedImageSrcset = SimpleRssFeedReaderText::e($this->wsrvUrl($src, $this->imageWidthMobile).' '.$this->imageWidthMobile.'w, '.$this->wsrvUrl($src, $this->imageWidth).' '.$this->imageWidth.'w');
+                $item->feedImageSizes  = $this->sizes($this->imageWidthMobile, $this->imageWidth);
+            }
+        }
+    }
+
+    protected function sizes($mobile, $desktop)
+    {
+        return '(max-width: '.(int) $this->mobileBreakpoint.'px) '.(int) $mobile.'px, '.(int) $desktop.'px';
+    }
+
+    protected function wsrvUrl($src, $width)
+    {
+        return 'https://wsrv.nl/?url='.rawurlencode($src).'&w='.(int) $width.'&output=webp';
+    }
+
+    protected function thumbDir()
+    {
+        return $this->siteRoot.'/media/jw_srfr/cache/thumbnails/'.(int) $this->moduleId;
+    }
+
+    protected function thumbUrl($file)
+    {
+        return $this->siteUrl.'/media/jw_srfr/cache/thumbnails/'.(int) $this->moduleId.'/'.$file;
+    }
+
+    /**
+     * Find or create local WebP thumbnails for the first image of each entry.
+     *
+     * @return  array  src => array('desktop' => array(url, width, height), 'mobile' => ...)
+     */
+    protected function localThumbnails($entries, $budget, $useMobile)
+    {
+        $dir = $this->thumbDir();
+        $now = $this->time();
+        $widths = $useMobile ? array('desktop' => $this->imageWidth, 'mobile' => $this->imageWidthMobile) : array('desktop' => $this->imageWidth);
+        $found = array();
+        $missing = array();
+
+        $writable = (is_dir($dir) || @mkdir($dir, 0755, true)) && is_writable($dir);
+        $canProcess = $writable && $this->image->detectEngine() !== '';
+
+        foreach ($entries as $entry) {
+            if (!$entry['item']->images) {
+                continue;
+            }
+            $src = $entry['item']->images[0];
+            if (isset($found[$src]) || isset($missing[$src])) {
+                continue;
+            }
+            $hash = md5($src);
+            $thumbs = array();
+            foreach ($widths as $kind => $width) {
+                $existing = glob($dir.'/'.$hash.'_'.$width.'_*.webp');
+                if ($existing && preg_match('#_(\d+)x(\d+)\.webp$#', $existing[0], $match)) {
+                    $thumbs[$kind] = array('url' => $this->thumbUrl(basename($existing[0])), 'width' => (int) $match[1], 'height' => (int) $match[2]);
+                    // keep files in use out of reach of the clean-up (touch at most once a day)
+                    if (@filemtime($existing[0]) < $now - 86400) {
+                        @touch($existing[0]);
+                    }
+                }
+            }
+            if (count($thumbs) === count($widths)) {
+                $found[$src] = $thumbs;
+                continue;
+            }
+            $failMarker = $dir.'/'.$hash.'.fail';
+            if (!$canProcess || (is_file($failMarker) && @filemtime($failMarker) > $now - $this->feedCacheTime * 60) || count($missing) >= $budget) {
+                continue;
+            }
+            $missing[$src] = $hash;
+        }
+
+        if ($missing) {
+            $downloads = $this->imageHttp->fetchMany(array_keys($missing));
+            foreach (array_keys($missing) as $i => $src) {
+                $hash = $missing[$src];
+                $result = $downloads[$i];
+                $thumbs = array();
+                if ($result['ok']) {
+                    foreach ($widths as $kind => $width) {
+                        $tmpName = $hash.'_'.$width.'_tmp.webp';
+                        $dims = $this->image->makeWebp($result['body'], $width, $dir.'/'.$tmpName);
+                        if (!$dims) {
+                            break;
                         }
-                    } else {
-                        $tmp->link = (string)$item->link->attributes()->href;
+                        $file = $hash.'_'.$width.'_'.$dims[0].'x'.$dims[1].'.webp';
+                        if (!@rename($dir.'/'.$tmpName, $dir.'/'.$file)) {
+                            @unlink($dir.'/'.$tmpName);
+                            break;
+                        }
+                        $this->thumbsCreated++;
+                        $thumbs[$kind] = array('url' => $this->thumbUrl($file), 'width' => $dims[0], 'height' => $dims[1]);
                     }
-                    $tmp->pubDate = (string)$item->updated;
-                    $tmp->description = (!empty($item->content)) ? $item->content : $item->summary;
-                    $tmp->author = (string)$item->author->name;
-                    $feedContents[$key]->feedItems[] = $tmp;
                 }
-            }
-        }
-        return $feedContents;
-    }
-
-    // Word Limiter
-    public function wordLimiter($str, $limit = 100, $end_char = '[&#8230;]')
-    {
-        if (trim($str) == '') {
-            return $str;
-        }
-        $str = strip_tags($str);
-        preg_match('/\s*(?:\S*\s*){'. (int) $limit .'}/', $str, $matches);
-        if (strlen($matches[0]) == strlen($str)) {
-            $end_char = '';
-        }
-        return rtrim($matches[0]).$end_char;
-    }
-
-    // Grab the first image in a string
-    public function getFirstImage($string)
-    {
-        // find images
-        $regex = "#<img.+?>#s";
-        if (preg_match_all($regex, $string, $matches, PREG_PATTERN_ORDER) > 0) {
-            $img = [];
-            // Entire <img> tag
-            $img['tag'] = $matches[0][0];
-            // Image src
-            if (preg_match("#src=(\"|').+?(\"|')#s", $img['tag'], $imgSrc)) {
-                $img['src'] = str_replace(['src="', 'src=\''], '', $imgSrc[0]);
-                $img['src'] = str_replace(['"', '\''], '', $img['src']);
-            } else {
-                $img['src'] = false;
-            }
-            // Is this a real content image?
-            if (preg_match("#\.(jpg|jpeg|png|gif|webp)#is", $img['src'], $imgExt)) {
-                $img['ext'] = true;
-            } else {
-                $img['ext'] = false;
-            }
-            return $img;
-        }
-    }
-
-    // Get remote file
-    public function getFile($url, $cacheTime = 3600, $subFolderName = '', $extensionName = 'mod_jw_srfr')
-    {
-        jimport('joomla.filesystem.file');
-
-        // Stream context defaults
-        $userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
-        $defaultStreamContext = stream_context_set_default([
-            'http' => [
-                'user_agent' => $userAgent
-            ],
-            "ssl" => [
-                "verify_peer" => false,
-                "verify_peer_name" => false
-            ]
-        ]);
-
-        // Check cache folder
-        if ($subFolderName) {
-            $cacheFolderPath = JPATH_SITE.'/cache/'.$extensionName.'/'.$subFolderName;
-        } else {
-            $cacheFolderPath = JPATH_SITE.'/cache/'.$extensionName;
-        }
-
-        if (file_exists($cacheFolderPath) && is_dir($cacheFolderPath)) {
-            // all OK
-        } else {
-            mkdir($cacheFolderPath);
-        }
-
-        $url = trim($url);
-
-        if (substr($url, 0, 4) == "http") {
-            $host = parse_url($url, PHP_URL_HOST);
-            $host = str_replace(array('-','.'), '_', $host);
-            $tmpFile = $cacheFolderPath.'/'.urlencode($host).'_'.md5($url).'.cache';
-        } else {
-            $tmpFile = $cacheFolderPath.'/cached_'.md5($url);
-        }
-
-        // Check if a cached copy exists otherwise create it
-        if (file_exists($tmpFile) && is_readable($tmpFile) && (filemtime($tmpFile) + $cacheTime) > time()) {
-            $result = $tmpFile;
-        } else {
-            // Get file
-            $feedOutput = '';
-            if (substr($url, 0, 4) == "http") {
-                // remote file
-                if (in_array('curl', get_loaded_extensions())) {
-                    // cURL (preferred)
-                    $ch = curl_init();
-                    curl_setopt($ch, CURLOPT_URL, $url);
-                    curl_setopt($ch, CURLOPT_HEADER, false);
-                    curl_setopt($ch, CURLOPT_USERAGENT, $userAgent);
-                    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-                    $feedOutput = curl_exec($ch);
-                    curl_close($ch);
-                } elseif (ini_get('allow_url_fopen')) {
-                    // file_get_contents
-                    $feedOutput = file_get_contents($url);
+                if (count($thumbs) === count($widths)) {
+                    $found[$src] = $thumbs;
                 } else {
-                    // fsockopen
-                    $readURL = parse_url($url);
-                    $relativePath = (isset($readURL['query'])) ? $readURL['path']."?".$readURL['query'] : $readURL['path'];
-                    $fp = fsockopen($readURL['host'], 80, $errno, $errstr, 5);
-                    if ($fp) {
-                        $out = "GET ".$relativePath." HTTP/1.1\r\n";
-                        $out .= "Host: ".$readURL['host']."\r\n";
-                        $out .= "Connection: Close\r\n\r\n";
-                        fwrite($fp, $out);
-                        $header = '';
-                        $body = '';
-                        do {
-                            $header .= fgets($fp, 128);
-                        } while (strpos($header, "\r\n\r\n") === false); // get the header data
-                        while (!feof($fp)) {
-                            $body .= fgets($fp, 128);
-                        } // get the actual content
-                        fclose($fp);
-                        $feedOutput = $body;
-                    }
+                    @touch($dir.'/'.$hash.'.fail');
+                    $this->report('Could not create a thumbnail for '.$src.($result['ok'] ? '' : ' ('.$result['error'].')'));
                 }
-
-                // Cleanup the content received
-                $feedOutput = preg_replace("#(\r\n|\n|\r|\t|\s+|<!--(.*?)-->)#s", " ", $feedOutput);
-                JFile::write($tmpFile, $feedOutput);
-                $result = $tmpFile;
-            } else {
-                // local file
-                $result = $url;
             }
         }
 
-        return $result;
+        if ($writable) {
+            $this->collectGarbage($dir, $now);
+        }
+        return $found;
     }
-} // END CLASS
+
+    /**
+     * At most once an hour, delete thumbnails (and markers) not used for thumbCacheTime days.
+     */
+    protected function collectGarbage($dir, $now)
+    {
+        $marker = $dir.'/.gc';
+        if (is_file($marker) && @filemtime($marker) > $now - 3600) {
+            return;
+        }
+        @touch($marker);
+        $limit = $now - $this->thumbCacheTime * 86400;
+        $files = glob($dir.'/*');
+        foreach ($files ? $files : array() as $file) {
+            if (is_file($file) && @filemtime($file) < $limit) {
+                @unlink($file);
+            }
+        }
+    }
+
+    protected static function removeDir($dir)
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $files = scandir($dir);
+        foreach ($files ? $files : array() as $file) {
+            if ($file === '.' || $file === '..') {
+                continue;
+            }
+            $path = $dir.'/'.$file;
+            if (is_dir($path) && !is_link($path)) {
+                self::removeDir($path);
+            } else {
+                @unlink($path);
+            }
+        }
+        @rmdir($dir);
+    }
+
+    /**
+     * Log a problem; show it on the page only to Super Users with debugging on. Visitors never see it.
+     */
+    protected function report($message)
+    {
+        SimpleRssFeedReaderCompat::log($message);
+        if (!defined('JDEBUG') || !JDEBUG) {
+            return;
+        }
+        try {
+            $user = JFactory::getUser();
+            $isSuper = SimpleRssFeedReaderCompat::isJ('1.6') ? $user->authorise('core.admin') : ((int) $user->get('gid') === 25);
+            if ($isSuper) {
+                JFactory::getApplication()->enqueueMessage('Simple RSS Feed Reader: '.htmlspecialchars($message, ENT_QUOTES, 'UTF-8'), 'notice');
+            }
+        } catch (Exception $e) {
+            // never break rendering
+        }
+    }
+}

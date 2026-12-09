@@ -101,6 +101,16 @@ class SimpleRssFeedReaderText
     }
 
     /**
+     * A title as literal text: entities decoded (also double-encoded ones), whitespace collapsed. Tags are kept as text.
+     */
+    public static function titleText($title)
+    {
+        $text = html_entity_decode(html_entity_decode((string) $title, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+        $text = str_replace("\xC2\xA0", ' ', $text);
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
+    }
+
+    /**
      * Allowlist HTML sanitiser. Keeps simple formatting and safe links, drops everything else.
      */
     public static function sanitizeHtml($html)
@@ -142,7 +152,8 @@ class SimpleRssFeedReaderText
     protected static function renderNode($node)
     {
         if ($node->nodeType === XML_TEXT_NODE || $node->nodeType === XML_CDATA_SECTION_NODE) {
-            return htmlspecialchars($node->nodeValue, ENT_NOQUOTES, 'UTF-8');
+            // strip_tags: escaped markup in the text (&lt;script&gt;) must not become tags if an old override decodes entities
+            return htmlspecialchars(strip_tags($node->nodeValue), ENT_NOQUOTES, 'UTF-8');
         }
         if ($node->nodeType !== XML_ELEMENT_NODE) {
             return '';

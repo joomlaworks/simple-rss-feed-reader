@@ -124,6 +124,8 @@ if (!class_exists('SimpleRssFeedReaderCompat')) {
                 $raw->setLifeTime(self::isJ('1.6') ? $lifetimeMinutes : $lifetimeMinutes * 60);
             } catch (Exception $e) {
                 $raw = null;
+            } catch (Throwable $e) {
+                $raw = null;
             }
             return new SimpleRssFeedReaderCacheAdapter($raw, $group);
         }
