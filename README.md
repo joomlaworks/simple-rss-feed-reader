@@ -1,3 +1,6 @@
+<img src="includes/images/srfr-logo-light.svg#gh-light-mode-only" alt="Simple RSS Feed Reader" width="427" height="128" />
+<img src="includes/images/srfr-logo-dark.svg#gh-dark-mode-only" alt="Simple RSS Feed Reader" width="427" height="128" />
+
 Simple RSS Feed Reader
 ======================
 
@@ -6,25 +9,31 @@ You can even publish multiple feeds at the same time (meaning in the same module
 
 The "Simple RSS Feed Reader" module is based on the same feed parsing engine that powers JoomlaReader.com, the most popular Joomla news aggregator in the Joomla Community.
 
-The feeds are stored inside your Joomla site's cache folder and refreshed in a specific time interval, which you set in the module's parameters. This feed cache is different to Joomla's cache, as you may need to have your site refreshed every 5 minutes, but have the feeds the module retrieves stored longer than 5 minutes.
+Feeds are stored in your site's Joomla cache (whichever cache handler your site uses: files, APCu, Memcached, Redis etc.) and refreshed at the interval you set in the module's parameters. This is independent of Joomla's own cache time, as you may need to have your site refreshed every 5 minutes, but have the feeds the module retrieves stored longer than 5 minutes. If a feed is temporarily unreachable, the last good copy keeps showing.
 
 
 ## NOTABLE FEATURES
 - one input box for feeds enables you to add unlimited feeds per module instance
-- combine multiple feeds into one output list
-- show or hide the first image inside each feed content
-- extract and resize remote images for more layout control
-- there's an additional option to serve resized images using a remote image resizing service (Images.weserv.nl - powered by CloudFlare's CDN) for fast loading times and without stressing your server
+- combine multiple feeds into one output list, ordered by date (newest or oldest first), randomly, or exactly as the feeds give them
+- supports RSS 2.0, RSS 1.0 (RDF) and Atom feeds
+- all feeds of a module are fetched in parallel, with a timeout you control
+- show or hide the first image of each feed item - the image is picked from Media RSS, enclosures or the item's content (lazy-loaded images included)
+- image handling options:
+  - hide all images
+  - show the original image, resized with HTML
+  - **resize locally to WebP** (new in v5.0): thumbnails are created on your server with ImageMagick, GraphicsMagick or GD (whichever is available), from JPEG, PNG, GIF, WebP, AVIF and HEIC sources (AVIF/HEIC where the image library supports them), and stored in `/media/jw_srfr/cache/thumbnails/`
+  - resize using the remote [wsrv.nl](https://wsrv.nl) image service
+- optional second, smaller thumbnail for mobile screens, served with `srcset`
+- "Warm up cache" and "Clear cache" buttons in the module's settings, per module instance
+- unused thumbnails are deleted automatically after a number of days you set
 - additional content options include pre-text, post-text and a custom link option at the bottom of the feeds block
 - MVC templating is standard - the module comes pre-packed with 3 sub-templates that will fit most sites - they also serve as a great starting point if you want to create your own
-- one input box for feeds enables you to add unlimited sources to your module
-- after you install the module, add one or more feed sources in the related box under "Fetch Options" and simply adjust the "Feed Content Options" in the module parameters.
 - in version 3.8.0 we added a special 3rd template that allows for rendering any YouTube Playlist's feed as a list of videos (requires the use of the AllVideos plugin - also free)
-- in version 4.0 we added override support for templates under development (called via ?tmpl=), WEBP support, feed ordering and cURL was switched as the primary option for feed fetching.
+- while working on a new site template, you can preview the module with that template's overrides by adding `?template=TEMPLATE_NAME` to the page URL
 
 
 ## GETTING STARTED
-After you install the module, add one or more feed sources in the related box under "Fetch Options" and simply adjust the "Feed Content Options" in the module parameters. Then publish into some module position.
+After you install the module, add one or more feed sources in the related box under "Fetch Options" and simply adjust the "Feed Content Options" in the module parameters. Then publish into some module position. Optionally, save the module and press "Warm up cache" before you publish it, so the first visitors get all thumbnails ready.
 
 
 ## STYLING
@@ -38,7 +47,7 @@ Demo for "default" sub-template: [https://demo.joomlaworks.net](https://demo.joo
 
 
 ## COMPATIBILITY
-"Simple RSS Feed Reader" is fully compatible with Joomla versions 1.5, 2.5 & 3.x on servers running PHP 5, 7 & 8.
+"Simple RSS Feed Reader" is fully compatible with Joomla versions 1.5, 2.5, 3.x (including Joomla 3.x UTD), 4.x, 5.x & 6.x on servers running PHP 5.6 to 8.x.
 
 
 ## LICENSE
