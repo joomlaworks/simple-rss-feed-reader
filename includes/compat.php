@@ -104,7 +104,28 @@ if (!class_exists('SimpleRssFeedReaderCompat')) {
          */
         public static function cache($group, $lifetimeMinutes)
         {
-            return null; // implemented in Task 6
+            $raw = null;
+            $lifetimeMinutes = max(1, (int) $lifetimeMinutes);
+            try {
+                if (self::isJ('4')) {
+                    $factory = JFactory::getContainer()->get('Joomla\\CMS\\Cache\\CacheControllerFactoryInterface');
+                    $controller = $factory->createCacheController('output', array(
+                        'defaultgroup' => $group,
+                        'lifetime'     => $lifetimeMinutes,
+                        'caching'      => true,
+                    ));
+                    $raw = $controller->cache;
+                } else {
+                    $controller = JFactory::getCache($group, 'output');
+                    $raw = (self::isJ('1.6') && isset($controller->cache)) ? $controller->cache : $controller;
+                }
+                $raw->setCaching(true);
+                // Joomla 1.6+ counts the lifetime in minutes, Joomla 1.5 in seconds
+                $raw->setLifeTime(self::isJ('1.6') ? $lifetimeMinutes : $lifetimeMinutes * 60);
+            } catch (Exception $e) {
+                $raw = null;
+            }
+            return new SimpleRssFeedReaderCacheAdapter($raw, $group);
         }
 
         /**
@@ -139,6 +160,71 @@ if (!class_exists('SimpleRssFeedReaderCompat')) {
                 } catch (Exception $e) {
                     // logging must never break rendering
                 }
+            }
+        }
+    }
+}
+
+if (!class_exists('SimpleRssFeedReaderCacheAdapter')) {
+    /**
+     * Wraps Joomla's raw cache object. Values are serialized strings, so every cache driver can store them.
+     * Failures never propagate: a broken cache behaves like an empty one.
+     */
+    class SimpleRssFeedReaderCacheAdapter
+    {
+        protected $cache;
+        protected $group;
+
+        public function __construct($cache, $group)
+        {
+            $this->cache = $cache;
+            $this->group = $group;
+        }
+
+        public function get($id)
+        {
+            if (!$this->cache) {
+                return false;
+            }
+            try {
+                $raw = $this->cache->get($id, $this->group);
+            } catch (Exception $e) {
+                return false;
+            } catch (Throwable $e) {
+                return false;
+            }
+            if (!is_string($raw) || $raw === '') {
+                return false;
+            }
+            $data = PHP_VERSION_ID >= 70000 ? @unserialize($raw, array('allowed_classes' => false)) : @unserialize($raw);
+            return $data;
+        }
+
+        public function store($data, $id)
+        {
+            if (!$this->cache) {
+                return false;
+            }
+            try {
+                return (bool) $this->cache->store(serialize($data), $id, $this->group);
+            } catch (Exception $e) {
+                return false;
+            } catch (Throwable $e) {
+                return false;
+            }
+        }
+
+        public function clean()
+        {
+            if (!$this->cache) {
+                return false;
+            }
+            try {
+                return (bool) $this->cache->clean($this->group, 'group');
+            } catch (Exception $e) {
+                return false;
+            } catch (Throwable $e) {
+                return false;
             }
         }
     }
