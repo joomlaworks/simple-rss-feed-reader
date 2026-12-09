@@ -127,10 +127,11 @@ class SimpleRssFeedReaderParser
 
             $item = new stdClass();
             $item->title       = self::text($entry->title);
-            $item->link        = SimpleRssFeedReaderText::safeUrl(self::text($entry->link) !== '' ? self::text($entry->link) : self::text($entry->guid), $base);
+            $item->link        = SimpleRssFeedReaderText::safeUrl(self::text($entry->link) !== '' ? self::text($entry->link) : self::permalinkGuid($entry), $base);
             $item->timestamp   = self::timestamp(self::text($entry->pubDate) !== '' ? $entry->pubDate : $dc->date);
             $item->description = $description;
             $item->author      = self::text($entry->author) !== '' ? self::text($entry->author) : self::text($dc->creator);
+            $item->categories  = self::categories(array_merge(self::texts($entry->category), self::texts($dc->subject)));
 
             $images = self::mediaImages($entry, $base);
             foreach ($entry->enclosure as $enclosure) {
@@ -173,6 +174,7 @@ class SimpleRssFeedReaderParser
             $item->timestamp   = self::timestamp($dc->date);
             $item->description = $description;
             $item->author      = self::text($dc->creator);
+            $item->categories  = self::categories(self::texts($dc->subject));
             $item->images      = self::uniqueUrls(array_merge(self::mediaImages($entry, $base), self::htmlImages($description, $base)));
 
             $feed->items[] = $item;
@@ -192,9 +194,9 @@ class SimpleRssFeedReaderParser
         foreach ($atom->entry as $node) {
             $entry = count($node->children(self::NS_ATOM)) ? $node->children(self::NS_ATOM) : $node;
 
-            $description = self::text($entry->content);
+            $description = self::atomContent($entry->content);
             if ($description === '') {
-                $description = self::text($entry->summary);
+                $description = self::atomContent($entry->summary);
             }
 
             $item = new stdClass();
@@ -203,6 +205,12 @@ class SimpleRssFeedReaderParser
             $item->timestamp   = self::timestamp(self::text($entry->published) !== '' ? $entry->published : $entry->updated);
             $item->description = $description;
             $item->author      = $entry->author ? self::text($entry->author->name) : '';
+            $atomCategories = array();
+            foreach ($entry->category as $category) {
+                $attributes = $category->attributes();
+                $atomCategories[] = trim((string) $attributes['label']) !== '' ? (string) $attributes['label'] : (string) $attributes['term'];
+            }
+            $item->categories  = self::categories($atomCategories);
 
             $images = self::mediaImages($node, $base);
             foreach ($entry->link as $link) {
@@ -355,6 +363,67 @@ class SimpleRssFeedReaderParser
             if ($url !== '' && !in_array($url, $out)) {
                 $out[] = $url;
             }
+        }
+        return $out;
+    }
+
+    /**
+     * An RSS <guid> usable as a link: only when it's a permalink and an http(s) URL.
+     */
+    protected static function permalinkGuid($entry)
+    {
+        if (!$entry->guid) {
+            return '';
+        }
+        $attributes = $entry->guid->attributes();
+        $guid = self::text($entry->guid);
+        if (strtolower(trim((string) $attributes['isPermaLink'])) === 'false' || !preg_match('#^https?://#i', $guid)) {
+            return '';
+        }
+        return $guid;
+    }
+
+    /**
+     * Atom text constructs: type="xhtml" keeps the markup inside the wrapping <div>; text and html as given.
+     */
+    protected static function atomContent($node)
+    {
+        if (!$node) {
+            return '';
+        }
+        $attributes = $node->attributes();
+        if (strtolower((string) $attributes['type']) === 'xhtml') {
+            $divs = $node->children('http://www.w3.org/1999/xhtml');
+            $xml = count($divs) ? $divs[0]->asXML() : $node->asXML();
+            $xml = preg_replace('#^<[^>]+>|</[^>]+>$#', '', trim((string) $xml));
+            return trim((string) $xml);
+        }
+        return self::text($node);
+    }
+
+    /**
+     * Category names: plain text, duplicates (case-insensitive) removed, feed order kept.
+     */
+    protected static function categories($names)
+    {
+        $out = array();
+        $seen = array();
+        foreach ($names as $name) {
+            $name = SimpleRssFeedReaderText::plainText($name);
+            $key = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
+            if ($name !== '' && !isset($seen[$key])) {
+                $seen[$key] = true;
+                $out[] = $name;
+            }
+        }
+        return $out;
+    }
+
+    protected static function texts($nodes)
+    {
+        $out = array();
+        foreach ($nodes as $node) {
+            $out[] = (string) $node;
         }
         return $out;
     }
