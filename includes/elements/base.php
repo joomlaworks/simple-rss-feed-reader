@@ -1,17 +1,24 @@
 <?php
 /**
- * @version    4.0
+ * @version    5.0
  * @package    Simple RSS Feed Reader (module)
  * @author     JoomlaWorks - https://www.joomlaworks.net
- * @copyright  Copyright (c) 2006 - 2024 JoomlaWorks Ltd. All rights reserved.
+ * @copyright  Copyright (c) 2006 - 2026 JoomlaWorks Ltd. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
 // no direct access
 defined('_JEXEC') or die('Restricted access');
 
-if (version_compare(JVERSION, '3.5.0', 'ge')) {
-    jimport('joomla.form.formfield');
+// Class aliases for Joomla 4+ and shared helpers
+require_once dirname(dirname(__FILE__)).'/compat.php';
+
+if (class_exists('JWElement')) {
+    // already declared by another JoomlaWorks extension on the same page
+} elseif (version_compare(JVERSION, '3.5.0', 'ge')) {
+    if (!version_compare(JVERSION, '4', 'ge')) {
+        jimport('joomla.form.formfield');
+    }
     class JWElement extends JFormField
     {
         public function getInput()

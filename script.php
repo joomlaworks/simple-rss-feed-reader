@@ -1,54 +1,60 @@
 <?php
 /**
- * @version    4.0
+ * @version    5.0
  * @package    Simple RSS Feed Reader (module)
  * @author     JoomlaWorks - https://www.joomlaworks.net
- * @copyright  Copyright (c) 2006 - 2024 JoomlaWorks Ltd. All rights reserved.
+ * @copyright  Copyright (c) 2006 - 2026 JoomlaWorks Ltd. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
 // no direct access
 defined('_JEXEC') or die('Restricted access');
 
+/**
+ * Installer script (Joomla 2.5 and newer; Joomla 1.5 does not run it).
+ */
 class mod_jw_srfrInstallerScript
 {
-    /*
-    public function preflight($type, $parent)
+    public function postflight($type, $parent)
     {
-        echo '<p>Anything here happens before the installation/update/uninstallation of the module.</p>';
-    }
+        $modulePath = JPATH_SITE.'/modules/mod_jw_srfr';
 
-    public function install($parent)
-    {
-        echo '<p>The module has been installed.</p>';
+        // Cleanups: leftover from very old versions
+        if (is_file($modulePath.'/redir.php')) {
+            @unlink($modulePath.'/redir.php');
+        }
+
+        // Use the Joomla 2.5+ manifest
+        if (is_file($modulePath.'/_mod_jw_srfr.xml')) {
+            if (is_file($modulePath.'/mod_jw_srfr.xml')) {
+                @unlink($modulePath.'/mod_jw_srfr.xml');
+            }
+            @rename($modulePath.'/_mod_jw_srfr.xml', $modulePath.'/mod_jw_srfr.xml');
+        }
     }
 
     public function uninstall($parent)
     {
-        echo '<p>The module has been uninstalled.</p>';
+        // Thumbnails created by the module
+        self::removeDir(JPATH_SITE.'/media/jw_srfr');
     }
 
-    public function update($parent)
+    protected static function removeDir($dir)
     {
-        echo '<p>The module has been updated to version' . $parent->get('manifest')->version . '.</p>';
-    }
-    */
-
-    public function postflight($type, $parent)
-    {
-        //echo '<p>Anything here happens after the installation/update/uninstallation of the module.</p>';
-
-        // Cleanups
-        if (JFile::exists(JPATH_SITE.'/modules/mod_jw_srfr/redir.php')) {
-            JFile::delete(JPATH_SITE.'/modules/mod_jw_srfr/redir.php');
+        if (!is_dir($dir)) {
+            return;
         }
-
-        // Rename XML file for Joomla 3.x
-        if (JFile::exists(JPATH_SITE.'/modules/mod_jw_srfr/_mod_jw_srfr.xml')) {
-            JFile::move(
-                JPATH_SITE.'/modules/mod_jw_srfr/_mod_jw_srfr.xml',
-                JPATH_SITE.'/modules/mod_jw_srfr/mod_jw_srfr.xml'
-            );
+        foreach (scandir($dir) as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $dir.'/'.$entry;
+            if (is_dir($path) && !is_link($path)) {
+                self::removeDir($path);
+            } else {
+                @unlink($path);
+            }
         }
+        @rmdir($dir);
     }
 }
