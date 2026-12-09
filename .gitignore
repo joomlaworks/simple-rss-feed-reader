@@ -21,7 +21,6 @@ Desktop.ini
 
 ### Linux ###
 *~
-dist/
 
 ### Development files: tests, build script, specs & plans (kept locally, not versioned) ###
 /tests/
