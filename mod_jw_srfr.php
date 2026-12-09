@@ -1,68 +1,52 @@
 <?php
 /**
- * @version    4.0
+ * @version    5.0
  * @package    Simple RSS Feed Reader (module)
  * @author     JoomlaWorks - https://www.joomlaworks.net
- * @copyright  Copyright (c) 2006 - 2024 JoomlaWorks Ltd. All rights reserved.
+ * @copyright  Copyright (c) 2006 - 2026 JoomlaWorks Ltd. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
 // no direct access
 defined('_JEXEC') or die('Restricted access');
 
-// JoomlaWorks reference parameters
-$mod_name             = "mod_jw_srfr";
-$mod_copyrights_start = "\n\n<!-- JoomlaWorks \"Simple RSS Feed Reader\" Module (v4.0) starts here -->\n";
-$mod_copyrights_end   = "\n<!-- JoomlaWorks \"Simple RSS Feed Reader\" Module (v4.0) ends here -->\n\n";
+// Includes (helper.php loads the compat layer and the module's classes)
+require_once dirname(__FILE__).'/helper.php';
 
-// B/C
-if (!defined('DS')) {
-    define('DS', DIRECTORY_SEPARATOR);
-}
+// JoomlaWorks reference parameters
+$mod_name             = 'mod_jw_srfr';
+$mod_copyrights_start = "\n\n<!-- JoomlaWorks \"Simple RSS Feed Reader\" Module (v".SRFR_VERSION.") starts here -->\n";
+$mod_copyrights_end   = "\n<!-- JoomlaWorks \"Simple RSS Feed Reader\" Module (v".SRFR_VERSION.") ends here -->\n\n";
 
 // API
-$app      = JFactory::getApplication();
 $document = JFactory::getDocument();
-$user     = JFactory::getUser();
-$aid      = $user->get('aid');
-$template = JRequest::getCmd('template');
 
-// Assign paths
-$sitePath = JPATH_SITE;
-$siteUrl  = JURI::root(true);
+// Template override for templates under development, e.g. ?template=mytemplate
+$template = SimpleRssFeedReaderCompat::input('template', '', 'cmd');
 
-// Module parameters
-$moduleclass_sfx              = $params->get('moduleclass_sfx', '');
-$mod_template                 = $params->get('template', 'default');
-$srfrFeeds                    = $params->get('srfrFeeds');
-$srfrFeedsArray               = explode("\n", $srfrFeeds);
-$perFeedItems                 = $params->get('perFeedItems', 5);
-$totalFeedItems               = $params->get('totalFeedItems', 10);
-$feedTimeout                  = $params->get('feedTimeout', 5);
-$feedOrder                    = $params->get('feedOrder', 'date_desc');
-$feedTitle                    = $params->get('feedTitle', 1);
-$feedItemTitle                = $params->get('feedItemTitle', 1);
-$feedItemDate                 = $params->get('feedItemDate', 1);
-$feedItemDateFormat           = $params->get('feedItemDateFormat', '%b %e, %Y | %H:%M %P');
-$feedItemDescription          = $params->get('feedItemDescription', 1);
-$feedItemDescriptionWordlimit = $params->get('feedItemDescriptionWordlimit', 40);
-$feedItemImageHandling        = $params->get('feedItemImageHandling', 2);
-$feedItemImageResizeWidth     = $params->get('feedItemImageResizeWidth', 200);
-$feedItemReadMore             = $params->get('feedItemReadMore', 1);
-$feedsBlockPreText            = $params->get('feedsBlockPreText');
-$feedsBlockPostText           = $params->get('feedsBlockPostText');
-$feedsBlockPostLink           = $params->get('feedsBlockPostLink');
-$feedsBlockPostLinkURL        = $params->get('feedsBlockPostLinkURL');
-$feedsBlockPostLinkTitle      = $params->get('feedsBlockPostLinkTitle');
-$srfrCacheTime                = $params->get('srfrCacheTime', 30) * 60;
-$cacheLocation                = 'cache/'.$mod_name;
-
-// Includes
-require_once(dirname(__FILE__).'/helper.php');
+// Module parameters (variables available to the sub-templates)
+$moduleclass_sfx         = SimpleRssFeedReaderText::e($params->get('moduleclass_sfx', ''));
+$mod_template            = preg_replace('/[^A-Za-z0-9_\-\.]/', '', $params->get('template', 'default'));
+$feedTitle               = $params->get('feedTitle', 1);
+$feedItemTitle           = $params->get('feedItemTitle', 1);
+$feedItemDate            = $params->get('feedItemDate', 1);
+$feedItemDescription     = $params->get('feedItemDescription', 1);
+$feedItemReadMore        = $params->get('feedItemReadMore', 1);
+$feedsBlockPreText       = $params->get('feedsBlockPreText');
+$feedsBlockPostText      = $params->get('feedsBlockPostText');
+$feedsBlockPostLink      = $params->get('feedsBlockPostLink');
+$feedsBlockPostLinkURL   = SimpleRssFeedReaderText::e(SimpleRssFeedReaderText::safeUrl($params->get('feedsBlockPostLinkURL')));
+$feedsBlockPostLinkTitle = SimpleRssFeedReaderText::e($params->get('feedsBlockPostLinkTitle'));
+if ($feedsBlockPostLinkURL === '') {
+    $feedsBlockPostLink = 0;
+}
+if ($mod_template === '') {
+    $mod_template = 'default';
+}
 
 // Fetch content
-$srfr = new SimpleRssFeedReaderHelper();
-$output = $srfr->getFeeds($srfrFeedsArray, $totalFeedItems, $perFeedItems, $feedTimeout, $feedItemDateFormat, $feedItemDescriptionWordlimit, $cacheLocation, $srfrCacheTime, $feedItemImageHandling, $feedItemImageResizeWidth, $feedOrder);
+$srfr   = new SimpleRssFeedReaderHelper($params, $module);
+$output = $srfr->getFeeds();
 
 // Output content with template
 echo $mod_copyrights_start;
