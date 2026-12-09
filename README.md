@@ -16,6 +16,7 @@ Feeds are stored in your site's Joomla cache (whichever cache handler your site 
 - one input box for feeds enables you to add unlimited feeds per module instance
 - combine multiple feeds into one output list, ordered by date (newest or oldest first), randomly, or exactly as the feeds give them
 - supports RSS 2.0, RSS 1.0 (RDF) and Atom feeds
+- show each item's categories (with WordPress feeds, these include the post's tags)
 - all feeds of a module are fetched in parallel, with a timeout you control
 - show or hide the first image of each feed item - the image is picked from Media RSS, enclosures or the item's content (lazy-loaded images included)
 - image handling options:

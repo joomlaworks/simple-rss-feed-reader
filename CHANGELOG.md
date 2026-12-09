@@ -10,7 +10,9 @@
 - Images are also picked from Media RSS, enclosures and lazy-loaded `<img>` tags, and no longer need a file extension in their URL
 - The wsrv.nl option now uses wsrv.nl directly and requests WebP
 - New "Warm up cache" and "Clear cache" buttons in the module settings
-- Unused thumbnails are deleted automatically after a number of days (new setting)
+- Feed item categories can now be shown (new settings: show/hide and a maximum per item). WordPress feeds list both a post's categories and its tags; Atom categories and RSS 1.0 `dc:subject` are read too. Shown by default for new modules, hidden on existing ones until switched on
+- Atom entries with XHTML content keep their formatting; an RSS `<guid>` is used as the item link only when it's a permalink URL
+- Unused thumbnails are deleted automatically after a number of days (new setting), as are the thumbnail folders of modules that are no longer displayed (e.g. deleted ones)
 - RSS 1.0 (RDF) feeds supported; better Atom support (published date, entries without links)
 - Feeds with a byte order mark or a non-UTF-8 encoding (e.g. ISO-8859-7) are parsed correctly
 - Items with the same date from different feeds no longer replace each other; undated items are listed last
@@ -18,13 +20,14 @@
 - Security: SSL certificate checks are no longer disabled for the whole page; a feed is retried without verification only if its certificate check fails
 - Date format now uses PHP's date() syntax (strftime() is deprecated in PHP 8.1); existing strftime-style formats keep working
 - Dates are now shown in the site/user timezone with translated month names (on sites where the server's timezone differs from Joomla's, displayed times will change)
+- Security: image addresses taken from feeds are never fetched from private, loopback or reserved networks (checked on every redirect); such images are shown with their original URL instead
 - Feed errors are never shown to visitors (they are logged, and shown to Super Users when debugging is on)
 - Fixed: odd/even row classes were swapped
 - Links opening in a new window get rel="noopener noreferrer"
 - New logo
 - Removed: redir.php, the `DS` constant
 
-Notes for template overrides: all display variables (`$output`, `$feedTitle`, `$feedItemTitle`, `$feedItemDate`, `$feedItemDescription`, `$feedItemReadMore`, `$feedsBlock*`, `$moduleclass_sfx`, `$document`) and item properties from v4 are still available. Item values are now already escaped for HTML, so overrides no longer need `htmlspecialchars_decode()` on descriptions (it's harmless, but no longer useful). New item properties: `feedImageSrcset`, `feedImageSizes`, `feedImageWidth`, `feedImageHeight`, `itemTimestamp`, `itemAuthor`.
+Notes for template overrides: all display variables (`$output`, `$feedTitle`, `$feedItemTitle`, `$feedItemDate`, `$feedItemDescription`, `$feedItemReadMore`, `$feedsBlock*`, `$moduleclass_sfx`, `$document`) and item properties from v4 are still available. Item values are now already escaped for HTML, so overrides no longer need `htmlspecialchars_decode()` on descriptions (it's harmless, but no longer useful). New item properties: `feedImageSrcset`, `feedImageSizes`, `feedImageWidth`, `feedImageHeight`, `itemTimestamp`, `itemAuthor`, `itemCategories` (array of escaped names); new layout variable `$feedItemCategories`.
 
 ### v4.0 - released June 4th, 2024
 - Allow parsing WEBP image files
