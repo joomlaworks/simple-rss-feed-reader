@@ -434,6 +434,9 @@ class SimpleRssFeedReaderHelper
             if ($retry) {
                 $local = $local + $this->localThumbnails($retry, $budget, $useMobile, $fallback);
             }
+        } elseif ($this->imageHandling === 'html') {
+            // Browsers can't fall back (YouTube answers a missing image with 404 *and* a placeholder image)
+            $sources = $this->checkYoutubeMaxResolution($entries, $budget);
         }
 
         foreach ($entries as $i => $entry) {
@@ -487,6 +490,65 @@ class SimpleRssFeedReaderHelper
     protected function wsrvUrl($src, $width, $default = '')
     {
         return 'https://wsrv.nl/?url='.rawurlencode($src).'&w='.(int) $width.'&output=webp'.($default !== '' ? '&default='.rawurlencode($default) : '');
+    }
+
+    /**
+     * For the HTML image mode: whether each YouTube max resolution image exists, checked once and remembered in a
+     * marker next to the thumbnails ('1' kept while used, '0' re-checked after the feed refresh interval, as
+     * YouTube adds it later for new HD uploads). Until known, the feed's own thumbnail is used.
+     *
+     * @return  array  entry => image to use instead of the max resolution one
+     */
+    protected function checkYoutubeMaxResolution($entries, $budget)
+    {
+        $dir = $this->thumbDir();
+        $writable = (is_dir($dir) || @mkdir($dir, 0755, true)) && is_writable($dir);
+        $now = $this->time();
+        $sources = array();
+        $pending = array();
+        foreach ($entries as $i => $entry) {
+            $images = $entry['item']->images;
+            if (count($images) < 2 || !self::isYoutubeMaxResolution($images[0])) {
+                continue;
+            }
+            $marker = $dir.'/'.md5($images[0]).'.yt';
+            $known = is_file($marker) ? trim((string) @file_get_contents($marker)) : '';
+            if ($known === '1') {
+                if (@filemtime($marker) < $now - 86400) {
+                    @touch($marker);
+                }
+                continue;
+            }
+            $sources[$i] = $images[1];
+            if ($known === '0' && @filemtime($marker) > $now - $this->feedCacheTime * 60) {
+                continue;
+            }
+            if ($writable && count($pending) < $budget && !in_array($images[0], $pending)) {
+                $pending[$i] = $images[0];
+            }
+        }
+        if ($pending) {
+            $results = $this->imageHttp->fetchMany(array_values($pending));
+            $n = 0;
+            foreach ($pending as $i => $url) {
+                $result = $results[$n++];
+                if ($result['ok'] && SimpleRssFeedReaderImage::detectFormat($result['body']) !== '') {
+                    @file_put_contents($dir.'/'.md5($url).'.yt', '1');
+                    unset($sources[$i]);
+                    foreach ($sources as $j => $source) {
+                        if ($entries[$j]['item']->images[0] === $url) {
+                            unset($sources[$j]);
+                        }
+                    }
+                } elseif ($result['status'] >= 400 && $result['status'] < 500) {
+                    @file_put_contents($dir.'/'.md5($url).'.yt', '0');
+                }
+            }
+        }
+        if ($writable) {
+            $this->collectGarbage($dir, $now);
+        }
+        return $sources;
     }
 
     protected static function isYoutubeMaxResolution($url)
