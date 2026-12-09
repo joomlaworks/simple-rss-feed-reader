@@ -22,3 +22,8 @@ Desktop.ini
 ### Linux ###
 *~
 dist/
+
+### Development files (kept locally, not versioned) ###
+/tests/
+/docs/
+/build.sh
